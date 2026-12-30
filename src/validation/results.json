@@ -1,0 +1,415 @@
+{
+  "generatedWith": {
+    "quick": false,
+    "seed": 1,
+    "runs": 20,
+    "customersPerRun": 500000,
+    "warmUpPercent": 10,
+    "lunches": 200,
+    "matchWithinPercent": 2,
+    "closeWithinPercent": 10
+  },
+  "checks": [
+    {
+      "id": "textbook-mm1",
+      "title": "One server, random serving times (M/M/1)",
+      "source": "Standard queueing theory formula",
+      "unit": "minutes",
+      "verdict": "match",
+      "summary": "Our simulation is within 1.0% of the exact answer at every load tested.",
+      "rows": [
+        {
+          "label": "Servers busy 50% of the time",
+          "ours": 0.9975,
+          "ciLow": 0.9933,
+          "ciHigh": 1.0018,
+          "expected": 1,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 80% of the time",
+          "ours": 4.011,
+          "ciLow": 3.9756,
+          "ciHigh": 4.0465,
+          "expected": 4,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 90% of the time",
+          "ours": 9.0911,
+          "ciLow": 8.957,
+          "ciHigh": 9.2253,
+          "expected": 9,
+          "expectedKind": "formula",
+          "verdict": "match"
+        }
+      ]
+    },
+    {
+      "id": "textbook-md1",
+      "title": "One server, equal serving times (M/D/1)",
+      "source": "Standard queueing theory formula",
+      "unit": "minutes",
+      "verdict": "match",
+      "summary": "Our simulation is within 0.5% of the exact answer at every load tested.",
+      "rows": [
+        {
+          "label": "Servers busy 50% of the time",
+          "ours": 0.5002,
+          "ciLow": 0.4986,
+          "ciHigh": 0.5018,
+          "expected": 0.5,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 80% of the time",
+          "ours": 1.9973,
+          "ciLow": 1.9847,
+          "ciHigh": 2.0098,
+          "expected": 2,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 90% of the time",
+          "ours": 4.5238,
+          "ciLow": 4.4719,
+          "ciHigh": 4.5757,
+          "expected": 4.5,
+          "expectedKind": "formula",
+          "verdict": "match"
+        }
+      ]
+    },
+    {
+      "id": "textbook-mmc",
+      "title": "Three servers sharing one line (M/M/3, Erlang C)",
+      "source": "Standard queueing theory formula",
+      "unit": "minutes",
+      "verdict": "match",
+      "summary": "Our simulation is within 0.8% of the exact answer at every load tested.",
+      "rows": [
+        {
+          "label": "Servers busy 50% of the time",
+          "ours": 0.1583,
+          "ciLow": 0.1574,
+          "ciHigh": 0.1593,
+          "expected": 0.1579,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 80% of the time",
+          "ours": 1.0832,
+          "ciLow": 1.075,
+          "ciHigh": 1.0914,
+          "expected": 1.0787,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "Servers busy 90% of the time",
+          "ours": 2.7464,
+          "ciLow": 2.6971,
+          "ciHigh": 2.7957,
+          "expected": 2.7235,
+          "expectedKind": "formula",
+          "verdict": "match"
+        }
+      ]
+    },
+    {
+      "sourceUrl": "https://www.itm-conferences.org/articles/itmconf/pdf/2022/07/itmconf_cccar2022_02052.pdf",
+      "unit": "seconds",
+      "id": "jiao-formula",
+      "title": "University canteen, 7 to 11 windows, against the exact formula",
+      "source": "Inputs from Jiao, Wang, Song & Du (2022), ITM Web of Conferences 47, 02052. Answer from the Erlang C formula.",
+      "verdict": "match",
+      "summary": "Using the paper's inputs, we are within 1.1% of the exact answer.",
+      "rows": [
+        {
+          "label": "7 windows",
+          "ours": 17.5182,
+          "ciLow": 17.2414,
+          "ciHigh": 17.7949,
+          "expected": 17.3228,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "8 windows",
+          "ours": 4.5266,
+          "ciLow": 4.4863,
+          "ciHigh": 4.567,
+          "expected": 4.4951,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "9 windows",
+          "ours": 1.6344,
+          "ciLow": 1.614,
+          "ciHigh": 1.6548,
+          "expected": 1.6178,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "10 windows",
+          "ours": 0.6302,
+          "ciLow": 0.6217,
+          "ciHigh": 0.6387,
+          "expected": 0.6315,
+          "expectedKind": "formula",
+          "verdict": "match"
+        },
+        {
+          "label": "11 windows",
+          "ours": 0.2485,
+          "ciLow": 0.2433,
+          "ciHigh": 0.2537,
+          "expected": 0.2497,
+          "expectedKind": "formula",
+          "verdict": "match"
+        }
+      ]
+    },
+    {
+      "sourceUrl": "https://www.itm-conferences.org/articles/itmconf/pdf/2022/07/itmconf_cccar2022_02052.pdf",
+      "unit": "seconds",
+      "id": "jiao-published",
+      "title": "The same canteen, against the paper's own simulation",
+      "source": "Jiao, Wang, Song & Du (2022), ITM Web of Conferences 47, 02052",
+      "verdict": "differs",
+      "summary": "We disagree with the paper on 4 of 5 rows. The paper itself is away from the exact formula on 4 of 5 rows, after allowing for its rounding.",
+      "rows": [
+        {
+          "label": "7 windows",
+          "ours": 17.5182,
+          "ciLow": 17.2414,
+          "ciHigh": 17.7949,
+          "expected": 15,
+          "expectedKind": "published simulation",
+          "verdict": "differs",
+          "note": "The exact formula gives 17.32 s."
+        },
+        {
+          "label": "8 windows",
+          "ours": 4.5266,
+          "ciLow": 4.4863,
+          "ciHigh": 4.567,
+          "expected": 9,
+          "expectedKind": "published simulation",
+          "verdict": "differs",
+          "note": "The exact formula gives 4.50 s."
+        },
+        {
+          "label": "9 windows",
+          "ours": 1.6344,
+          "ciLow": 1.614,
+          "ciHigh": 1.6548,
+          "expected": 5,
+          "expectedKind": "published simulation",
+          "verdict": "differs",
+          "note": "The exact formula gives 1.62 s."
+        },
+        {
+          "label": "10 windows",
+          "ours": 0.6302,
+          "ciLow": 0.6217,
+          "ciHigh": 0.6387,
+          "expected": 1,
+          "expectedKind": "published simulation",
+          "verdict": "match",
+          "note": "The exact formula gives 0.63 s."
+        },
+        {
+          "label": "11 windows",
+          "ours": 0.2485,
+          "ciLow": 0.2433,
+          "ciHigh": 0.2537,
+          "expected": 1,
+          "expectedKind": "published simulation",
+          "verdict": "differs",
+          "note": "The exact formula gives 0.25 s."
+        }
+      ]
+    },
+    {
+      "sourceUrl": "https://www.itm-conferences.org/articles/itmconf/pdf/2022/07/itmconf_cccar2022_02052.pdf",
+      "unit": "seconds",
+      "id": "jiao-overloaded",
+      "title": "The same canteen with too few windows (4 to 6)",
+      "source": "Jiao, Wang, Song & Du (2022), ITM Web of Conferences 47, 02052",
+      "verdict": "not-comparable",
+      "summary": "People arrive faster than these windows can serve, so the line never settles and the average wait depends on how long you simulate. The paper does not say how long it simulated, so no fair comparison is possible.",
+      "rows": [
+        {
+          "label": "4 windows, first 60 minutes",
+          "ours": 1005.8929,
+          "ciLow": 960.7875,
+          "ciHigh": 1050.9983,
+          "expected": 1376,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        },
+        {
+          "label": "4 windows, first 120 minutes",
+          "ours": 2051.024,
+          "ciLow": 1962.4643,
+          "ciHigh": 2139.5838,
+          "expected": 1376,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        },
+        {
+          "label": "5 windows, first 60 minutes",
+          "ours": 448.0874,
+          "ciLow": 410.7078,
+          "ciHigh": 485.467,
+          "expected": 669,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        },
+        {
+          "label": "5 windows, first 120 minutes",
+          "ours": 932.1655,
+          "ciLow": 862.2367,
+          "ciHigh": 1002.0943,
+          "expected": 669,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        },
+        {
+          "label": "6 windows, first 60 minutes",
+          "ours": 105.7419,
+          "ciLow": 81.4835,
+          "ciHigh": 130.0003,
+          "expected": 313,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        },
+        {
+          "label": "6 windows, first 120 minutes",
+          "ours": 214.4183,
+          "ciLow": 162.6994,
+          "ciHigh": 266.1372,
+          "expected": 313,
+          "expectedKind": "published simulation",
+          "verdict": "not-comparable"
+        }
+      ]
+    },
+    {
+      "id": "usluer",
+      "title": "Campus dining hall with card machines and cooks",
+      "source": "Usluer (2025), Ege Academic Review 25(2), 351-360",
+      "sourceUrl": "https://doi.org/10.21121/eab.20250207",
+      "unit": "minutes",
+      "verdict": "differs",
+      "summary": "Results across 6 scenarios. Match: 3. Close: 2. Differs: 1. The paper has two floors but does not say how the cooks are split, so we assume all cooks share one line. Scenario S3 only moves students between floors, so we cannot model it.",
+      "rows": [
+        {
+          "label": "Baseline",
+          "ours": 14.1773,
+          "ciLow": 13.9718,
+          "ciHigh": 14.3829,
+          "expected": 14.429,
+          "expectedKind": "published simulation",
+          "verdict": "match"
+        },
+        {
+          "label": "S1: only 50% use a card machine",
+          "ours": 14.1424,
+          "ciLow": 13.9326,
+          "ciHigh": 14.3522,
+          "expected": 14.378,
+          "expectedKind": "published simulation",
+          "verdict": "match"
+        },
+        {
+          "label": "S2: 5 card machines",
+          "ours": 14.1543,
+          "ciLow": 13.9492,
+          "ciHigh": 14.3595,
+          "expected": 14.4,
+          "expectedKind": "published simulation",
+          "verdict": "match"
+        },
+        {
+          "label": "S4: 14 cooks",
+          "ours": 4.2586,
+          "ciLow": 4.1118,
+          "ciHigh": 4.4054,
+          "expected": 4.3502,
+          "expectedKind": "published simulation",
+          "verdict": "close"
+        },
+        {
+          "label": "S5: arrivals spread evenly",
+          "ours": 0.7932,
+          "ciLow": 0.7381,
+          "ciHigh": 0.8482,
+          "expected": 1.0487,
+          "expectedKind": "published simulation",
+          "verdict": "differs"
+        },
+        {
+          "label": "S6: 5 card machines and 14 cooks",
+          "ours": 4.1021,
+          "ciLow": 3.9628,
+          "ciHigh": 4.2415,
+          "expected": 4.1922,
+          "expectedKind": "published simulation",
+          "verdict": "close"
+        }
+      ]
+    },
+    {
+      "id": "ahmad-replay",
+      "title": "28 real customers replayed one by one",
+      "source": "Recorded times from Ahmad, Ng, Airdzaman, Ang & Suliano (2020), IJITEE 9(7)",
+      "sourceUrl": "https://www.ijitee.org/wp-content/uploads/papers/v9i7/G5701059720.pdf",
+      "unit": "minutes",
+      "verdict": "match",
+      "summary": "Our engine is compared with a separate one-line calculation on the same recorded times. The waits are worked out from those times. They are not measured waits. We add rice and payment together and leave out the time spent picking dishes.",
+      "rows": [
+        {
+          "label": "Average wait",
+          "ours": 0.1607,
+          "expected": 0.1607,
+          "expectedKind": "observed-data replay",
+          "verdict": "match"
+        },
+        {
+          "label": "Longest wait",
+          "ours": 1.5,
+          "expected": 1.5,
+          "expectedKind": "observed-data replay",
+          "verdict": "match"
+        }
+      ]
+    },
+    {
+      "id": "ahmad-published",
+      "title": "The same cafeteria, against the paper's own simulation",
+      "source": "Ahmad, Ng, Airdzaman, Ang & Suliano (2020), IJITEE 9(7)",
+      "sourceUrl": "https://www.ijitee.org/wp-content/uploads/papers/v9i7/G5701059720.pdf",
+      "unit": "minutes",
+      "verdict": "differs",
+      "summary": "Not reproduced. The 28 customers needed 31.5 minutes of work, spread over about an hour, so long lines are not expected. The paper's figure comes from a different model with its own assumed times and extra dish stations. The paper does not explain how the worker is shared or whether picking dishes counts as waiting.",
+      "rows": [
+        {
+          "label": "Average wait",
+          "ours": 0.1607,
+          "expected": 5.2557,
+          "expectedKind": "published simulation",
+          "verdict": "differs"
+        }
+      ]
+    }
+  ]
+}

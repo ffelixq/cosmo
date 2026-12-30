@@ -1,0 +1,26 @@
+{
+  "name": "cosmo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Estimates how long you will queue at a school canteen, and the best time to go.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "vite-node scripts/validate.ts"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^6.0.3",
+    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}
