@@ -1,4 +1,4 @@
-import { createRng, mean, sample, type Rng } from "./random";
+import { createRng, mean, sample, type Distribution, type Rng } from "./random";
 import { StallLine } from "./stallLine";
 import type { Canteen, Estimate, EstimateOptions, Range, Stall } from "./types";
 
@@ -27,23 +27,26 @@ export function drawServiceMinutes(stall: Stall, rng: Rng): (number | null)[] {
   });
 }
 
-/** Average minutes the first stage needs per customer. */
-function averageServiceMinutes(stall: Stall): number {
-  const first = stall.stages[0]!;
-  return first.seconds.reduce((total, d) => total + mean(d), 0) / 60;
-}
-
-/** What a newcomer would guess from looking: people to get through x time each / staff. */
+/**
+ * What a newcomer would guess from looking: at each line (order, then pay),
+ * people to get through x average time each / staff.
+ */
 export function guessWait(stall: Stall, line: StallLine): number {
-  if (!line.isFull) return 0;
-  return ((line.lineLength + 1) * averageServiceMinutes(stall)) / stall.stages[0]!.staff;
+  let guess = 0;
+  line.visibleLines.forEach(({ waiting, allBusy }, i) => {
+    if (!allBusy) return;
+    const stage = stall.stages[i]!;
+    const minutesEach = stage.seconds.reduce((total, d) => total + mean(d), 0) / 60;
+    guess += ((waiting + 1) * minutesEach * (stage.probability ?? 1)) / stage.staff;
+  });
+  return guess;
 }
 
 /** Popular stalls attract more people, but long lines put people off. */
 function chooseStall(canteen: Canteen, lines: StallLine[], rng: Rng): number {
   const guesses = canteen.stalls.map((stall, i) => guessWait(stall, lines[i]!));
   // Comparing with the shortest guess keeps the numbers from rounding to zero.
-  const shortest = Math.min(...guesses);
+  const shortest = Math.min(...guesses.filter((_, i) => canteen.stalls[i]!.popularity > 0));
   const appeal = canteen.stalls.map(
     (stall, i) => stall.popularity * Math.exp(-(guesses[i]! - shortest) / canteen.queueTolerance),
   );
@@ -79,6 +82,7 @@ export function simulateLunch(
   lookAt: number[] = [],
 ): { served: ServedCustomer[]; looks: Look[] } {
   assertValid(canteen);
+  if (!lookAt.every(Number.isFinite)) throw new Error("Times to look at must be ordinary numbers.");
   const rng = createRng(seed);
   // A separate generator, so looking never changes what happens to everyone else.
   const lookRng = createRng(seed ^ 0x5bd1e995);
@@ -135,14 +139,15 @@ function toRange(values: number[]): Range {
 /** Simulate many lunches and summarise the wait at every stall and arrival time. */
 export function estimateWaits(canteen: Canteen, options: EstimateOptions): Estimate {
   const { from, to, step = 2, runs = 200, seed = 1 } = options;
-  if (!(to >= from) || !(step > 0) || !(runs >= 1)) {
+  const count = Math.floor((to - from) / step + 1e-9) + 1;
+  if (!(count >= 1 && count <= 10_000) || !(step > 0 && step < Infinity) || !(Number.isInteger(runs) && runs >= 1)) {
     throw new Error("Check the time range: 'to' must be after 'from', with a positive step and at least 1 run.");
   }
   const times: number[] = [];
-  for (let i = 0; from + i * step <= to; i++) times.push(from + i * step);
+  for (let i = 0; i < count; i++) times.push(from + i * step);
 
   const lunches = Array.from({ length: runs }, (_, run) =>
-    simulateLunch(canteen, (Math.imul(seed, 1_000_003) + run) >>> 0, times),
+    simulateLunch(canteen, (Math.imul(seed, 1_000_003) + run) >>> 0, times).looks,
   );
   return {
     runs,
@@ -150,7 +155,7 @@ export function estimateWaits(canteen: Canteen, options: EstimateOptions): Estim
     stalls: canteen.stalls.map((stall, s) => ({
       stallId: stall.id,
       points: times.map((time, t) => {
-        const here = lunches.map((lunch) => lunch.looks[t]!.stalls[s]!);
+        const here = lunches.map((lunch) => lunch[t]!.stalls[s]!);
         return {
           time,
           wait: toRange(here.map((x) => x.wait)),
@@ -170,10 +175,12 @@ function assertValid(canteen: Canteen): void {
   if (!(canteen.queueTolerance > 0)) fail("Queue tolerance must be more than 0.");
   if (!canteen.stalls.some((s) => s.popularity > 0)) fail("At least one stall needs a popularity above 0.");
   for (const stall of canteen.stalls) {
-    if (!(stall.popularity >= 0)) fail(`${stall.name}: popularity can't be negative.`);
+    if (!(stall.popularity >= 0 && stall.popularity < Infinity)) fail(`${stall.name}: popularity must be 0 or more.`);
     if (stall.stages.length === 0) fail(`${stall.name}: add at least one step.`);
     for (const stage of stall.stages) {
       if (!Number.isInteger(stage.staff) || stage.staff < 1) fail(`${stall.name}: staff must be a whole number, 1 or more.`);
+      const p = stage.probability ?? 1;
+      if (!(p >= 0 && p <= 1)) fail(`${stall.name}: the share of customers must be from 0 to 1.`);
       if (stage.seconds.some((d) => !validTime(d))) fail(`${stall.name}: check the serving times.`);
     }
   }
@@ -183,11 +190,16 @@ function assertValid(canteen: Canteen): void {
     if (!validTime(group.walkMinutes)) fail(`${group.name}: check the walking time.`);
   }
   for (const w of canteen.walkIns) {
+    if (!Number.isFinite(w.from) || !Number.isFinite(w.to) || w.to < w.from) fail("Walk-ins must end after they start.");
     if (!(w.perHour >= 0) || !Number.isFinite(w.perHour)) fail("Walk-ins per hour can't be negative.");
   }
+  const people =
+    canteen.classes.reduce((n, g) => n + g.students, 0) +
+    canteen.walkIns.reduce((n, w) => n + (w.perHour * (w.to - w.from)) / 60, 0);
+  if (people > 100_000) fail("That is more than 100,000 customers. Check the class sizes and walk-ins.");
 }
 
-function validTime(d: import("./random").Distribution): boolean {
+function validTime(d: Distribution): boolean {
   if (d.kind === "fixed") return Number.isFinite(d.value) && d.value >= 0;
   if (d.kind === "exponential") return Number.isFinite(d.mean) && d.mean > 0;
   return Number.isFinite(d.max) && d.min >= 0 && d.min <= d.mode && d.mode <= d.max;

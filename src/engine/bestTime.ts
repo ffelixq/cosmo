@@ -28,6 +28,8 @@ const SAME_WAIT = 0.5;
  * (1 in 10) case for safety. Returns null if nothing fits.
  */
 export function findBestTime(estimate: Estimate, options: BestTimeOptions): Suggestion | null {
+  const { earliest, mustFinishBy, eatMinutes } = options;
+  if ([earliest, mustFinishBy, eatMinutes].some(Number.isNaN)) throw new Error("Fill in all the times.");
   const fits: Suggestion[] = [];
   for (const stall of estimate.stalls) {
     if (options.stallIds && !options.stallIds.includes(stall.stallId)) continue;

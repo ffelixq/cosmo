@@ -36,6 +36,7 @@ export class StallLine {
   private now = -Infinity;
 
   constructor(staffPerStage: number[]) {
+    if (!staffPerStage.every((n) => n >= 1)) throw new Error("Every stage needs at least 1 staff.");
     this.stages = staffPerStage.map((staff) => ({ staff, waiting: [], serving: [] }));
   }
 
@@ -44,15 +45,12 @@ export class StallLine {
     return this.stages.reduce((n, s) => n + s.waiting.length + s.serving.length, 0);
   }
 
-  /** People standing in line for the first stage, which is what a newcomer sees. */
-  get lineLength(): number {
-    return this.stages[0]?.waiting.length ?? 0;
-  }
-
-  /** True when a newcomer would have to wait at the first stage. */
-  get isFull(): boolean {
-    const first = this.stages[0];
-    return first !== undefined && first.serving.length >= first.staff;
+  /** What a newcomer can see at each stage: how many are in line, and if all staff are busy. */
+  get visibleLines(): { waiting: number; allBusy: boolean }[] {
+    return this.stages.map((s) => ({
+      waiting: s.waiting.length,
+      allBusy: s.serving.length >= s.staff,
+    }));
   }
 
   /** Move the clock to `time`, finishing everyone who is done by then. */
@@ -94,6 +92,9 @@ export class StallLine {
    * The real line is not affected.
    */
   probe(serviceMinutes: (number | null)[], time: number): { wait: number; total: number } {
+    if (![time, ...serviceMinutes].every((x) => x === null || Number.isFinite(x))) {
+      throw new Error("Times must be ordinary numbers.");
+    }
     this.advanceTo(time);
     const copy = this.copy();
     let answer: { wait: number; total: number } | undefined;
