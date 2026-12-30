@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Estimates how long you will queue at a school canteen, and the best time to join a line." />
+    <title>Cosmo: canteen queue times</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/web/main.ts"></script>
+  </head>
+  <body>
+    <header class="page top">
+      <p class="brand">Cosmo</p>
+      <h1>Find the shortest canteen line, and when to join it</h1>
+      <p id="setup-note"></p>
+    </header>
+
+    <main class="page">
+      <section class="lunch" aria-label="Your lunch">
+        <div id="answer"></div>
+        <form id="planner" aria-label="Your break"></form>
+      </section>
+
+      <section aria-labelledby="compare-title">
+        <h2 id="compare-title">Compare stalls</h2>
+        <div id="compare"></div>
+      </section>
+
+      <section aria-labelledby="chart-title">
+        <h2 id="chart-title">How the wait changes over lunch</h2>
+        <div id="charts"></div>
+      </section>
+
+      <section id="setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Set up your canteen</h2>
+        <div id="editor"></div>
+      </section>
+
+      <section aria-labelledby="trust-title">
+        <h2 id="trust-title">Can you trust this?</h2>
+        <div id="trust"></div>
+      </section>
+    </main>
+
+    <footer class="page">
+      <p>
+        Made for Cosmo Hacks 2026.
+        <a href="https://github.com/ffelixq/cosmo#readme">How it works, and how AI was used to build it</a>
+      </p>
+    </footer>
+    <noscript><p class="page">Cosmo runs its simulation in your browser, so it needs JavaScript turned on.</p></noscript>
+  </body>
+</html>
