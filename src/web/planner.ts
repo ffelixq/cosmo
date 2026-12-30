@@ -1,4 +1,4 @@
-import { byId, field, input, select, toNumber } from "./dom";
+import { byId, el, field, input, select, toNumber } from "./dom";
 import { fromTimeInput, toTimeInput } from "./format";
 import type { FormState } from "./state";
 
@@ -10,6 +10,7 @@ export function renderPlanner(state: FormState, onChange: () => void): void {
   };
   const stalls: [string, string][] = state.stalls.map((s, i) => [s.id, `${i + 1}. ${s.name}`]);
   byId("planner").replaceChildren(
+    el("h2", {}, "Your break"),
     field("classEnds", "Your class ends", input("time", toTimeInput(state.classEnds)), (v) => set("classEnds", fromTimeInput(v))),
     field("backInClass", "Back in class by", input("time", toTimeInput(state.backInClass)), (v) => set("backInClass", fromTimeInput(v))),
     field("walkMinutes", "Walk each way (min)", input("number", state.walkMinutes, { min: "0", max: "30", inputmode: "numeric" }), (v) => set("walkMinutes", toNumber(v))),

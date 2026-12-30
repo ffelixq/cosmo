@@ -67,7 +67,7 @@ small, .fine { font-size: 0.875rem; line-height: 1.4; color: var(--ink-soft); }
 .top { padding-block: 1.25rem 1.75rem; }
 .brand { font: 700 1.05rem var(--display-font); margin-bottom: 1.25rem; }
 #setup-note { margin-top: 0.75rem; min-height: 1.6em; }
-main > section + section { margin-top: 4.5rem; }
+main > section + section { margin-top: 4rem; }
 
 /* The stall plate: the same number marks a stall in every part of the page. */
 .plate {
@@ -138,6 +138,7 @@ main > section + section { margin-top: 4.5rem; }
 
 /* ---------- Forms ---------- */
 #planner { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-content: start; }
+#planner h2 { grid-column: 1 / -1; font-size: 1.35rem; margin: 0; }
 #planner .field:last-child { grid-column: 1 / -1; }
 .field { display: flex; flex-direction: column; min-width: 0; }
 label { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.3rem; }
@@ -168,7 +169,13 @@ button {
 button:hover { border-color: var(--ink); background: var(--grout); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-#editor h3 { margin: 2rem 0 0.4rem; }
+.section { background: var(--tile); margin-top: 0.75rem; padding-inline: clamp(1rem, 2vw, 1.5rem); border-radius: 4px; }
+.section[open] { padding-bottom: 1.5rem; }
+.section > summary { width: auto; padding-block: 0.9rem; color: var(--ink); }
+.section-title { font: 600 1.2rem var(--display-font); margin-right: 0.9rem; }
+.section-now { color: var(--ink-soft); font-weight: 400; }
+.section[open] .section-now { display: none; }
+.section input:not([type="range"]), .section select, .section button { background: var(--wall); }
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -185,7 +192,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .row legend { padding: 0; float: left; grid-column: 1 / -1; }
 .row label { font-size: 0.875rem; }
 .row > button { align-self: end; }
-#editor > button { margin-top: 1rem; }
+.section > button { margin-top: 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1.75rem; }
 
 /* ---------- Compare ---------- */
@@ -298,8 +305,10 @@ footer { margin-top: 4rem; padding-block: 1.5rem 3rem; border-top: 1px solid var
   .checks li { grid-template-columns: 9.5rem 1fr; }
 }
 @media (min-width: 60rem) {
-  .lunch { grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem; }
+  .lunch { grid-template-columns: 19rem minmax(0, 1fr); gap: 2.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+.all-checks { margin-bottom: 1.75rem; }
+@media (max-width: 34rem) { .section-now { display: block; } }

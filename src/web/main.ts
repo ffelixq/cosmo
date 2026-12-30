@@ -10,7 +10,7 @@ import { getAnswer, pointAt } from "./answer";
 import { axisTicks, stallChart, waitTable, type ChartHandle } from "./chart";
 import { compareRows } from "./compare";
 import { button, byId, el, plate, showErrors } from "./dom";
-import { renderEditor } from "./editor";
+import { openSection, openSectionsWithErrors, renderEditor } from "./editor";
 import { formatTime } from "./format";
 import { renderPlanner } from "./planner";
 import type { SimReply, SimRequest } from "./simWorker";
@@ -57,6 +57,7 @@ function changed(): void {
   clearTimeout(timer);
   const errors = validate(state);
   showErrors(errors);
+  openSectionsWithErrors();
   if (errors.size > 0) {
     stopWorker();
     setStatus("Fix the marked boxes to update these results.", true);
@@ -145,8 +146,8 @@ function showAnswer(): void {
         fact("Expected wait", answer.wait),
         fact("Food in hand by", formatTime(answer.foodBy)),
       ),
-      el("p", { class: "sentence" }, answer.sentence),
-      el("p", {}, answer.compare),
+      el("p", { class: "sentence" }, answer.reason),
+      el("p", {}, answer.sooner),
       el("p", { class: "fine" }, "8 in 10 simulated lunches fell in this wait range. Food was ready by the time shown in 9 in 10."),
     );
   } else {
@@ -237,6 +238,9 @@ async function copyLink(): Promise<void> {
   }
 }
 
+byId("setup-note").addEventListener("click", (e) => {
+  if (e.target instanceof HTMLAnchorElement) openSection("stalls");
+});
 slider.addEventListener("input", () => pick(estimate!.times[Number(slider.value)]!));
 byId("planner").addEventListener("submit", (e) => e.preventDefault());
 byId("answer").append(status);

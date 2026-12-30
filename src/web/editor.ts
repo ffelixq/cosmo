@@ -11,6 +11,37 @@ interface Actions {
   copyLink: () => void;
 }
 
+/** Sections the person has open. Kept here because adding a row draws the forms again. */
+const openSections = new Set<string>();
+
+function section(id: string, title: string, summary: () => string, ...content: (Node | string)[]): HTMLElement {
+  const now = el("span", { class: "section-now" }, summary());
+  const node = el(
+    "details",
+    { class: "section", id: `section-${id}` },
+    el("summary", {}, el("span", { class: "section-title" }, title), now),
+    ...content,
+  );
+  node.open = openSections.has(id);
+  node.addEventListener("toggle", () => {
+    if (node.open) openSections.add(id);
+    else openSections.delete(id);
+    now.textContent = summary();
+  });
+  return node;
+}
+
+export function openSection(id: string): void {
+  (byId(`section-${id}`) as HTMLDetailsElement).open = true;
+}
+
+/** An error message inside a closed section would be invisible. */
+export function openSectionsWithErrors(): void {
+  document.querySelectorAll<HTMLDetailsElement>("#editor details").forEach((node) => {
+    if ([...node.querySelectorAll(".error")].some((e) => e.textContent)) node.open = true;
+  });
+}
+
 export function renderEditor(state: FormState, actions: Actions): void {
   const number = <T>(row: T, id: string, key: keyof T & string, label: string, min: number, max: number, hint?: string) =>
     field(
@@ -111,21 +142,20 @@ export function renderEditor(state: FormState, actions: Actions): void {
       { class: "intro" },
       "The sample canteen is made up. Replace it with what you can see at yours. Changes save in this browser only.",
     ),
-    el("h3", {}, "Stalls"),
-    el(
+    section("stalls", "Stalls", () => state.stalls.map((s) => s.name).join(", "), el(
       "p",
       { class: "intro" },
       "A stall with popularity 4 attracts twice as many people as one with 2. For serving and paying, enter the most common time. Real times still vary around it, in the same proportions as a published study: 30 to 45 seconds around 40 for serving, 9 to 17 around 15 for paying.",
     ),
     ...state.stalls.map(stallRow),
     el("p", { class: "error", "data-error-for": "stalls", role: "alert" }),
-    addStall,
-    el("h3", {}, "Classes that come to eat"),
+    addStall),
+    section("classes", "Classes that come to eat", () => `${state.classes.length} ${state.classes.length === 1 ? "class" : "classes"}, ${state.classes.reduce((n, c) => n + (c.students || 0), 0)} students`,
     el("p", { class: "intro" }, "Count only the students who go to the canteen. The walk is the most common time. Some arrive sooner and some take over twice as long."),
     ...state.classes.map(classRow),
     el("p", { class: "error", "data-error-for": "classes", role: "alert" }),
-    addClass,
-    el("h3", {}, "Everyone else"),
+    addClass),
+    section("others", "Lunch hours and everyone else", () => "Opening times, walk-ins and how much lines put people off",
     el(
       "div",
       { class: "row other-row" },
@@ -142,7 +172,7 @@ export function renderEditor(state: FormState, actions: Actions): void {
         },
         "How easily people switch to a shorter line",
       ),
-    ),
+    )),
     el(
       "div",
       { class: "actions" },

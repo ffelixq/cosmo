@@ -66,18 +66,25 @@ function checkItem(check: ValidationCheck): HTMLElement {
 export function renderTrust({ checks, generatedWith }: ValidationResults): void {
   const count = (v: Verdict) => checks.filter((c) => c.verdict === v).length;
   const { matchWithinPercent, closeWithinPercent } = generatedWith;
+  const explanation = `They test the queue maths against formulas and published studies. A match is within ${matchWithinPercent}%, or within the study's own rounding. Close is within ${closeWithinPercent}%. Each check takes the worst result among its cases.`;
   byId("trust").replaceChildren(
     el(
       "p",
       { class: "lead" },
-      `We ran ${checks.length} checks on the queue engine. ${count("match")} match, ${count("close")} are close, ${count("differs")} do not match and ${count("not-comparable")} can't be compared fairly.`,
+      "The queue maths agrees with the textbook formulas. We can't say how close it is to a real canteen, because we have no measured waits to compare with.",
     ),
     el(
       "p",
       { class: "intro" },
-      `They test the queue maths against formulas and published studies. None of them compares Cosmo with waits measured in a real canteen. A match is within ${matchWithinPercent}%, or within the study's own rounding. Close is within ${closeWithinPercent}%. Each check takes the worst result among its cases.`,
+      `We ran ${checks.length} checks on the queue engine. ${count("match")} match, ${count("close")} are close, ${count("differs")} do not match and ${count("not-comparable")} can't be compared fairly.`,
     ),
-    el("ul", { class: "checks" }, ...checks.map(checkItem)),
+    el(
+      "details",
+      { class: "all-checks" },
+      el("summary", {}, `See all ${checks.length} checks`),
+      el("p", { class: "intro" }, explanation),
+      el("ul", { class: "checks" }, ...checks.map(checkItem)),
+    ),
     el("h3", {}, "What the numbers leave out"),
     el(
       "ul",

@@ -141,6 +141,17 @@ describe("the answer", () => {
     expect(answer.foodBy + s.eatMinutes).toBeLessThanOrEqual(s.backInClass - s.walkMinutes);
   });
 
+  it("offers a sooner option only when it really is sooner", () => {
+    const s = sampleState();
+    const estimate = estimateFor(s);
+    const answer = getAnswer(s, estimate);
+    if (!answer.fits) throw new Error("expected something to fit");
+    expect(answer.sooner).toMatch(/^Want to eat sooner\? Join .+ at 12:35/);
+    const late = { ...s, classEnds: 13 * 60 + 40, backInClass: 14 * 60 + 40 };
+    const quiet = getAnswer(late, estimateFor(late));
+    expect(quiet).toMatchObject({ fits: true, sooner: "It is also the quickest way to get food." });
+  });
+
   it("gives changes that really work when nothing fits", () => {
     const s = { ...sampleState(), classEnds: 750, backInClass: 775, eatMinutes: 20 };
     const answer = getAnswer(s, estimateFor(s));

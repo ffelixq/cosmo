@@ -4,7 +4,7 @@ import { formatTime, formatWait } from "./format";
 import { breakWindow, type FormState } from "./state";
 
 export type Answer =
-  | { fits: true; stallId: string; joinAt: number; wait: string; foodBy: number; sentence: string; compare: string }
+  | { fits: true; stallId: string; joinAt: number; wait: string; foodBy: number; reason: string; sooner: string }
   | { fits: false; reason: string; changes: string[] };
 
 /** Times are shown to the minute. Round up, so we never promise food too early. */
@@ -12,6 +12,17 @@ const roundUp = (minutes: number) => Math.ceil(minutes - 1e-9);
 
 export function pointAt(stall: StallEstimate, time: number): WaitPoint {
   return stall.points.reduce((best, p) => (Math.abs(p.time - time) < Math.abs(best.time - time) ? p : best));
+}
+
+/** The stall and time that puts food in your hand first, even on a slow day. */
+function quickestFood(stalls: StallEstimate[], earliest: number) {
+  return stalls
+    .flatMap((s) =>
+      s.points
+        .filter((p) => p.time >= earliest)
+        .map((p) => ({ stallId: s.stallId, joinAt: p.time, wait: p.wait, foodBy: p.time + p.total.high })),
+    )
+    .reduce((first, option) => (option.foodBy < first.foodBy ? option : first));
 }
 
 export function getAnswer(state: FormState, estimate: Estimate): Answer {
@@ -22,21 +33,20 @@ export function getAnswer(state: FormState, estimate: Estimate): Answer {
 
   const best = findBestTime(estimate, { ...options, stallIds });
   if (best) {
-    const stall = estimate.stalls.find((s) => s.stallId === best.stallId)!;
-    const goingStraight = pointAt(stall, earliest);
-    const wait = formatWait(best.wait);
-    const foodBy = roundUp(best.foodBy);
+    const considered = estimate.stalls.filter((s) => !stallIds || stallIds.includes(s.stallId));
+    const quickest = quickestFood(considered, earliest);
+    const saves = roundUp(best.foodBy) - roundUp(quickest.foodBy);
     return {
       fits: true,
       stallId: best.stallId,
       joinAt: best.joinAt,
-      wait,
-      foodBy,
-      sentence: `Join the ${nameOf(best.stallId)} line at ${formatTime(best.joinAt)}. Expect to wait ${wait}, with food in hand by ${formatTime(foodBy)}.`,
-      compare:
-        best.joinAt === earliest
-          ? "That is as early as you can get there, so go straight after class."
-          : `If you join the same line as soon as you arrive, at ${formatTime(earliest)}, expect ${formatWait(goingStraight.wait)} in line and food by ${formatTime(roundUp(earliest + goingStraight.total.high))}.`,
+      wait: formatWait(best.wait),
+      foodBy: roundUp(best.foodBy),
+      reason: `This is the shortest wait that still gets you back by ${formatTime(state.backInClass)}, with ${state.eatMinutes} min to eat.`,
+      sooner:
+        saves < 1
+          ? "It is also the quickest way to get food."
+          : `Want to eat sooner? Join ${nameOf(quickest.stallId)} at ${formatTime(quickest.joinAt)}. Expect ${formatWait(quickest.wait)} in line and food by ${formatTime(roundUp(quickest.foodBy))}.`,
     };
   }
 
@@ -49,14 +59,8 @@ export function getAnswer(state: FormState, estimate: Estimate): Answer {
   }
 
   // Nothing fits: find how close the quickest option gets.
-  const quickestFinish = (stalls: StallEstimate[]) =>
-    Math.min(
-      ...stalls.flatMap((s) =>
-        s.points.filter((p) => p.time >= earliest).map((p) => p.time + p.total.high + state.eatMinutes),
-      ),
-    );
   const considered = estimate.stalls.filter((s) => !stallIds || stallIds.includes(s.stallId));
-  const late = roundUp(quickestFinish(considered) - mustFinishBy);
+  const late = roundUp(quickestFood(considered, earliest).foodBy + state.eatMinutes - mustFinishBy);
   const changes: string[] = [];
   const other = stallIds && findBestTime(estimate, options);
   if (other) changes.push(`Try ${nameOf(other.stallId)} at ${formatTime(other.joinAt)} instead. It fits.`);
