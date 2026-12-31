@@ -9,6 +9,8 @@
 export interface Customer {
   /** Minutes needed at each stage, decided before joining. null = skips that stage. */
   serviceMinutes: (number | null)[];
+  /** Called when a stage starts serving them. `after` is whoever they had to wait for. */
+  onServe?: (stage: number, at: number, after?: Customer) => void;
   onFinish?: (result: { waited: number; finishedAt: number }) => void;
 }
 
@@ -145,7 +147,8 @@ export class StallLine {
     else stage.waiting.push({ customer, since: this.now, waitedBefore: waited });
   }
 
-  private serve(stageIndex: number, customer: Customer, waited: number): void {
+  private serve(stageIndex: number, customer: Customer, waited: number, after?: Customer): void {
+    customer.onServe?.(stageIndex, this.now, after);
     const minutes = customer.serviceMinutes[stageIndex] ?? 0;
     this.stages[stageIndex]!.serving.push({ customer, doneAt: this.now + minutes, waited });
   }
@@ -156,7 +159,7 @@ export class StallLine {
     const [done] = stage.serving.splice(servingIndex, 1);
     const next = stage.waiting.shift();
     if (next) {
-      this.serve(stageIndex, next.customer, next.waitedBefore + (this.now - next.since));
+      this.serve(stageIndex, next.customer, next.waitedBefore + (this.now - next.since), done!.customer);
     }
     this.enter(stageIndex + 1, done!.customer, done!.waited);
   }

@@ -65,7 +65,11 @@ small, .fine { font-size: 0.875rem; line-height: 1.4; color: var(--ink-soft); }
 .intro { color: var(--ink-soft); max-width: 68ch; }
 
 .top { padding-block: 1.25rem 1.75rem; }
-.brand { font: 700 1.05rem var(--display-font); margin-bottom: 1.25rem; }
+.site-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.5rem; margin-bottom: 1.5rem; }
+.site-nav a { padding-block: 0.4rem; font-weight: 600; text-decoration: none; }
+.site-nav a:hover { text-decoration: underline; }
+.site-nav a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--plate); text-underline-offset: 0.45em; }
+.brand { font: 700 1.25rem var(--display-font); margin-right: 0.5rem; }
 #setup-note { margin-top: 0.75rem; min-height: 1.6em; }
 main > section + section { margin-top: 4rem; }
 

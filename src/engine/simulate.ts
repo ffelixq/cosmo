@@ -43,7 +43,7 @@ export function guessWait(stall: Stall, line: StallLine): number {
 }
 
 /** Popular stalls attract more people, but long lines put people off. */
-function chooseStall(canteen: Canteen, lines: StallLine[], rng: Rng): number {
+export function chooseStall(canteen: Canteen, lines: StallLine[], rng: Rng): number {
   const guesses = canteen.stalls.map((stall, i) => guessWait(stall, lines[i]!));
   // Comparing with the shortest guess keeps the numbers from rounding to zero.
   const shortest = Math.min(...guesses.filter((_, i) => canteen.stalls[i]!.popularity > 0));

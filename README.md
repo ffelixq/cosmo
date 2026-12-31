@@ -6,6 +6,13 @@ Cosmo simulates a school canteen's lunch break and estimates the wait at each st
 
 Made for [Cosmo Hacks 2026](https://cosmohacks.devpost.com), theme: Tech for Student & Community Life.
 
+**Try it:** https://ffelixq.github.io/cosmo/
+
+There are two pages:
+
+- **Plan my lunch** suggests which line to join, and when.
+- **Fix the rush** shows a whole school day. Watch students queue, tap one to see their story, and rewind to find out why they ran out of time. Then move the class end times and try to beat the computer.
+
 The sample canteen on the site is made up. You can replace it with your own stalls, staff and class times. It is a planning tool, not a prediction for any real school.
 
 ## How it works
@@ -19,6 +26,16 @@ There is no machine learning. That would need hundreds of real queue records, wh
 5. **Repeat.** It simulates up to 200 lunches with different random timings. The range shown is where 8 in 10 of them landed.
 
 The best time to go is the shortest typical wait that still leaves you time to eat, even on a slow day (the worst 1 in 10).
+
+## How "Fix the rush" works
+
+- **Same luck, one change.** Every student has their own fixed random numbers for walking, choosing and ordering. When you move a class, the day is replayed with the same luck, so any difference comes from your change.
+- **Rewind.** You are served when the person before you finishes, and they were served when the person before *them* finished. The program follows those links back to someone who walked straight up. That is where the line began.
+- **What would have helped.** It replays the day with one change at a time (each class moved by 5, 10 or 15 minutes, or one more person at the stall) and keeps only the changes that really work for that student.
+- **The computer's plan.** It improves one class at a time until nothing gets better, starting from three different plans. This finds a good plan, not always the perfect one. It searches on one set of simulated days. You and the computer are then scored on days it has not seen.
+- **Fictional people.** Aisyah, Wei Jie, Priya and Hui Min are made up. Their needs change the simulation: one usable stall, a longer route, leaving late and eating slowly.
+
+The school day, the 45 minute break and the 15 minutes to eat are our assumptions. You can change them, or use the canteen you set up on the first page.
 
 ## Where the numbers come from
 
@@ -57,9 +74,10 @@ npm run validate   # redo the accuracy checks (about 40 seconds)
 
 | Folder | What it does |
 |---|---|
-| `src/engine/` | The simulation. Start with `stallLine.ts`, then `simulate.ts` |
+| `src/engine/` | The simulation. Start with `stallLine.ts`, then `simulate.ts`. For the game: `day.ts`, `rewind.ts`, `plan.ts` |
 | `src/validation/` | Accuracy checks against formulas and published studies |
-| `src/web/` | The website. `state.ts` and `answer.ts` hold the logic, `main.ts` connects the page |
+| `src/play/` | The "Fix the rush" page. `story.ts` writes the sentences, `scene.ts` draws the canteen |
+| `src/web/` | The "Plan my lunch" page. `state.ts` and `answer.ts` hold the logic, `main.ts` connects the page |
 | `tests/` | Automated tests |
 
 ## How AI was used
