@@ -1,4 +1,4 @@
-/** Turns an estimate into the words on the signboard. No page code, so it can be tested. */
+/** Turns an estimate into the words of the suggestion. No page code, so it can be tested. */
 import { findBestTime, type Estimate, type StallEstimate, type WaitPoint } from "../engine";
 import { formatTime, formatWait } from "./format";
 import { breakWindow, type FormState } from "./state";

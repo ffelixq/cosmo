@@ -1,17 +1,16 @@
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/hanken-grotesk/wght.css";
-import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource/dela-gothic-one/latin-400.css";
+import "@fontsource-variable/onest/wght.css";
 import "../web/style.css";
 import "./play.css";
 
 import { drawPeople, playDay, shiftClasses, SHIFT_CHOICES, type Canteen, type Day, type Fix, type PlanScore } from "../engine";
-import { button, byId, el, select } from "../web/dom";
+import { button, byId, el, select, setUpDialog, svg } from "../web/dom";
 import { formatTime } from "../web/format";
 import { parseState, sampleState, toCanteen } from "../web/state";
 import type { Question, Reply } from "./playWorker";
 import { describeShift, proposalText, rulesFor, roundPeople as shown, SAMPLE_RULES, SAMPLE_SCHOOL } from "./scenario";
 import { Scene } from "./scene";
-import { describeFix, explainWait, tellStory, type Cause } from "./story";
+import { describeFix, explainWait, headline, tellStory, type Cause } from "./story";
 
 /** The computer plans on one set of days. Everyone is then scored on days it has not seen. */
 const practiceDays = () => days(10, 1);
@@ -83,11 +82,18 @@ function ask(question: Question): Promise<Reply> {
 
 // ---------- The canteen ----------
 
-const scene = new Scene(byId("scene") as HTMLCanvasElement);
-const playButton = button("Play", () => (playing ? pause() : play()), "primary");
+const scene = new Scene(byId("scene") as HTMLCanvasElement, () => day && draw(false));
+const playButton = button("Play", () => (playing ? pause() : play()), "solid");
 const clock = el("output", {});
 const slider = el("input", { type: "range", step: "0.25", "aria-label": "Time of day" });
-byId("controls").append(playButton, clock, slider);
+const anotherDay = button("Another day", () => {
+  seed++;
+  time = 0;
+  selected = null;
+  replay();
+  play();
+}, "again");
+byId("controls").append(playButton, clock, anotherDay, slider);
 
 /** Play the day again from the current plan. Keeps the clock and the chosen student. */
 function replay(): void {
@@ -103,18 +109,19 @@ function replay(): void {
   stopRewind();
   scene.load(canteen, day);
   showScore();
-  showStudent();
+  showCast();
+  showCaption();
   draw(false);
 }
 
 function showScore(): void {
-  const count = { enough: 0, rushed: 0, none: 0 };
-  for (const v of day.visits) if (v.person.backBy !== null) count[v.outcome]++;
-  byId("score").replaceChildren(
-    el("b", {}, String(count.enough)), " have time to eat, ",
-    el("b", {}, String(count.rushed)), " have to rush, and ",
-    el("b", {}, String(count.none)), " get no time at all.",
-  );
+  const students = day.visits.filter((v) => v.person.backBy !== null);
+  const text = headline(students.filter((v) => v.outcome !== "enough").length);
+  // Only when it changes, so screen readers don't repeat it.
+  if (byId("score").textContent !== text) byId("score").textContent = text;
+  const dots = byId("dots");
+  dots.classList.toggle("many", students.length > 600);
+  dots.replaceChildren(...students.map((v) => el("i", { class: `dot ${v.outcome}`, "data-id": String(v.person.id) })));
 }
 
 function draw(glide: boolean): void {
@@ -187,15 +194,23 @@ byId("scene").addEventListener("click", (e) => {
 
 // ---------- One student ----------
 
+const storyDialog = byId("story") as HTMLDialogElement;
+setUpDialog(storyDialog);
+
 function follow(id: number): void {
+  pause();
   selected = id;
   stopRewind();
-  showStudent();
+  showStory();
+  showCaption();
   draw(false);
+  if (!storyDialog.open) storyDialog.showModal();
+  storyDialog.scrollTop = 0;
 }
 
 function startRewind(cause: Cause, foodAt: number): void {
   pause();
+  storyDialog.close();
   chain = new Set(cause.chain.map((v) => v.person.id));
   const from = Math.max(foodAt, cause.startedAt);
   if (calm.matches) {
@@ -206,7 +221,8 @@ function startRewind(cause: Cause, foodAt: number): void {
     rewind = { from, to: cause.startedAt, began: performance.now() };
     wake();
   }
-  byId("scene").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+  showCaption(cause.text);
+  byId("watch").scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
 }
 
 /** The next student who ran out of time, going round in order. */
@@ -217,51 +233,51 @@ function nextStruggling(): void {
   if (next) follow(next.person.id);
 }
 
-let storyVersion = 0;
-function showStudent(): void {
-  const version = ++storyVersion;
-  const struggling = day.visits.some((v) => v.outcome !== "enough");
-  const picker = el(
-    "div",
-    { class: "picker" },
-    ...day.visits
-      .filter((v) => v.person.character)
-      .map(({ person }) => {
-        const node = button(person.character!.name, () => follow(person.id));
-        node.setAttribute("aria-pressed", String(person.id === selected));
-        return node;
-      }),
-  );
-  if (struggling) picker.append(button("Someone who ran short", nextStruggling));
+/** The fictional students, plus a way through everyone who ran short. */
+function showCast(): void {
+  const cast = day.visits.filter((v) => v.person.character).map(({ person }) => button(person.character!.name, () => follow(person.id)));
+  if (day.visits.some((v) => v.outcome !== "enough")) cast.push(button("Someone who ran short", nextStruggling));
+  byId("cast").replaceChildren(...cast);
+}
 
+/** The line under the canteen: who is being followed, and what the rewind found. */
+function showCaption(found = ""): void {
   if (selected === null) {
-    byId("student").replaceChildren(picker, el("p", { class: "intro" }, "Pick a name, or tap anyone in the canteen, to see how their lunch went."));
+    byId("caption").replaceChildren(el("p", {}, "Press Play, or tap anyone in the picture to see their story."));
     return;
   }
-  const visit = day.visits[selected]!;
-  const story = tellStory(canteen, visit);
-  const cause = explainWait(canteen, day, selected);
-  const box = el("div", { class: "story" }, el("h3", {}, story.title));
-  if (story.about) box.append(el("p", {}, story.about));
-  box.append(
-    el("p", { class: `verdict ${visit.outcome}` }, story.outcome),
-    el("ul", { class: "events" }, ...story.events.map((e) => el("li", {}, el("time", {}, formatTime(Math.floor(e.time))), e.text))),
+  const { title } = tellStory(canteen, day.visits[selected]!);
+  byId("caption").replaceChildren(
+    ...(found ? [el("p", {}, `The red dots are the people served before ${title}. ${found}`)] : [el("p", {}, `Following ${title}.`)]),
+    button("Open the story", () => follow(selected!)),
   );
-  if (cause.chain.length > 0) {
-    box.append(
-      button("Rewind to where it began", () => startRewind(cause, visit.foodAt), "primary"),
-      el("p", {}, cause.text),
-    );
-  } else box.append(el("p", {}, cause.text));
+}
 
+let storyVersion = 0;
+function showStory(): void {
+  const version = ++storyVersion;
+  const visit = day.visits[selected!]!;
+  const story = tellStory(canteen, visit);
+  const cause = explainWait(canteen, day, selected!);
+  storyDialog.className = visit.outcome;
+  const sheet = byId("story-sheet");
+  sheet.replaceChildren(
+    el("div", { class: "sheet-top" }, el("h2", { id: "story-title" }, story.title), el("button", { type: "button", "data-close": "" }, "Close")),
+  );
+  if (story.about) sheet.append(el("p", {}, story.about));
+  sheet.append(
+    el("p", { class: "left" }, story.left, el("small", {}, story.outcome)),
+    el("ul", { class: "events" }, ...story.events.map((e) => el("li", {}, el("time", {}, formatTime(Math.floor(e.time))), e.text))),
+    el("p", {}, cause.text),
+  );
+  if (cause.chain.length > 0) sheet.append(button("Rewind to where the line began", () => startRewind(cause, visit.foodAt), "solid"));
   if (visit.outcome !== "enough") {
     const list = el("ul", { class: "fixes" }, el("li", {}, "Replaying the day with one change at a time…"));
-    box.append(el("h4", {}, "What would have given them time to eat"), list);
-    void ask({ ask: "fixes", canteen, rules: rules(), seed, personId: selected }).then((reply) => {
+    sheet.append(el("h3", {}, "What would have helped"), list);
+    void ask({ ask: "fixes", canteen, rules: rules(), seed, personId: selected! }).then((reply) => {
       if (version === storyVersion && "fixes" in reply) showFixes(list, reply.fixes);
     });
   }
-  byId("student").replaceChildren(picker, box);
 }
 
 function showFixes(list: HTMLElement, fixes: Fix[]): void {
@@ -274,20 +290,16 @@ function showFixes(list: HTMLElement, fixes: Fix[]): void {
       const item = el("li", {}, describeFix(canteen, fix));
       if (fix.kind === "move-class") {
         const total = (shifts[fix.classIndex] ?? 0) + fix.minutes;
-        if (SHIFT_CHOICES.includes(total)) item.append(button("Try it", () => moveClass(fix.classIndex, total)));
+        if (SHIFT_CHOICES.includes(total)) item.append(
+            button("Try it", () => {
+              moveClass(fix.classIndex, total);
+              if (selected !== null) follow(selected);
+            }),
+          );
       }
       return item;
     }),
   );
-}
-
-/** Start with a character's story, preferably one who runs out of time. */
-function meetSomeone(): void {
-  const cast = day.visits.filter((v) => v.person.character);
-  const first = cast.find((v) => v.outcome === "none") ?? cast.find((v) => v.outcome === "rushed") ?? cast[0];
-  selected = first?.person.id ?? null;
-  showStudent();
-  draw(false);
 }
 
 // ---------- Moving the classes ----------
@@ -299,7 +311,9 @@ function moveClass(index: number, minutes: number): void {
 
 function planChanged(): void {
   replay();
-  showFix();
+  showLanes();
+  myScore = null;
+  showComputer();
   void updateScore();
 }
 
@@ -315,60 +329,72 @@ async function updateScore(): Promise<void> {
   const reply = await ask({ ...question, shifts });
   if (version !== scoreVersion || !("score" in reply)) return;
   myScore = reply.score;
-  showFix();
+  showComputer();
 }
 
-function showFix(): void {
-  const focused = document.activeElement?.id;
-  const maxMove = Math.max(...SHIFT_CHOICES);
-  const rows = base.classes.map((c, i) => {
-    const shift = shifts[i] ?? 0;
-    const step = (by: number, word: string) => {
-      const node = button(word, () => moveClass(i, shift + by));
-      node.id = `move-${i}-${word}`;
-      node.setAttribute("aria-label", `End ${c.name} 5 min ${word.toLowerCase()}`);
-      node.disabled = Math.abs(shift + by) > maxMove;
+/** The bars are made once and then only moved, so one can be dragged while the day replays. */
+let lanes: { bar: HTMLElement; words: HTMLElement; earlier: HTMLButtonElement; later: HTMLButtonElement }[] = [];
+const maxMove = Math.max(...SHIFT_CHOICES);
+const lanesStart = () => Math.min(...base.classes.map((c) => c.endsAt)) - maxMove;
+const lanesLength = () => Math.max(...base.classes.map((c) => c.endsAt)) + maxMove + breakMinutes - lanesStart();
+
+function buildLanes(): void {
+  const arrow = (path: string) => {
+    const icon = svg("svg", { viewBox: "0 0 18 18", "aria-hidden": "true" });
+    icon.append(svg("path", { d: path, fill: "none", stroke: "currentColor", "stroke-width": 3.5, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    return icon;
+  };
+  lanes = base.classes.map((c, i) => {
+    const words = el("span", {});
+    const bar = el("div", { class: "lane-bar" }, el("b", {}, c.name), words);
+    const step = (by: number, word: string, path: string) => {
+      const node = button("", () => moveClass(i, (shifts[i] ?? 0) + by));
+      node.setAttribute("aria-label", `End ${c.name} 5 min ${word}`);
+      node.append(arrow(path));
       return node;
     };
-    return el(
-      "li",
-      {},
-      el(
-        "span",
-        {},
-        el("strong", {}, c.name),
-        el("small", { class: shift ? "moved" : "" }, `${c.students} students, ends ${formatTime(c.endsAt + shift)}${shift ? ` (${describeShift(shift)})` : ""}`),
-      ),
-      el("span", { class: "stepper" }, step(-5, "Earlier"), step(5, "Later")),
-    );
+    drag(bar, i);
+    return { bar, words, earlier: step(-5, "earlier", "M12 3L5 9l7 6"), later: step(5, "later", "M6 3l7 6-7 6") };
   });
-  const reset = button("Put classes back", () => {
-    shifts = [];
-    planChanged();
-  });
-  reset.disabled = !shifts.some((s) => s);
-
-  byId("fix").replaceChildren(
-    el("p", { class: "intro" }, `Each class can end up to ${maxMove} minutes earlier or later, and still gets its full break.`),
-    el("ul", { class: "class-moves" }, ...rows),
-    el(
-      "dl",
-      { class: "tally", "aria-live": "polite" },
-      el("div", {}, el("dt", {}, "Short of time before"), el("dd", {}, startScore ? shown(short(startScore)) : "…")),
-      el("div", {}, el("dt", {}, "With your plan"), el("dd", {}, myScore ? shown(short(myScore)) : "…")),
-    ),
-    el("p", { class: "fine" }, `Students without enough time to eat, averaged over ${scoreDays().length} simulated days.`),
-    el("div", { class: "actions" }, reset, copyButton(), el("span", { id: "copy-note", role: "status" })),
-    computerBox(),
-    el(
-      "div",
-      { class: "rules" },
-      ruleField("break", "Length of break", [30, 40, 45, 50, 60, 75, 90], breakMinutes, (v) => (breakMinutes = v)),
-      ruleField("eat", "Time needed to eat", [10, 15, 20, 25, 30], eatMinutes, (v) => (eatMinutes = v)),
-    ),
-  );
-  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  byId("lanes").replaceChildren(...lanes.map(({ bar, earlier, later }) => el("li", {}, earlier, el("div", { class: "lane" }, bar), later)));
 }
+
+/** Drag a bar sideways. It snaps to every 5 minutes. */
+function drag(bar: HTMLElement, index: number): void {
+  let from: { x: number; shift: number } | null = null;
+  bar.addEventListener("pointerdown", (e) => {
+    from = { x: e.clientX, shift: shifts[index] ?? 0 };
+    bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    const minutes = ((e.clientX - from.x) / bar.parentElement!.clientWidth) * lanesLength();
+    const wanted = Math.round((from.shift + minutes) / 5) * 5;
+    const shift = Math.max(-maxMove, Math.min(maxMove, wanted));
+    if (shift !== (shifts[index] ?? 0)) moveClass(index, shift);
+  });
+  for (const stop of ["pointerup", "pointercancel"]) bar.addEventListener(stop, () => (from = null));
+}
+
+function showLanes(): void {
+  base.classes.forEach((c, i) => {
+    const shift = shifts[i] ?? 0;
+    const { bar, words, earlier, later } = lanes[i]!;
+    bar.style.left = `${((c.endsAt + shift - lanesStart()) / lanesLength()) * 100}%`;
+    bar.style.width = `${(breakMinutes / lanesLength()) * 100}%`;
+    bar.classList.toggle("moved", shift !== 0);
+    bar.title = `${c.students} students, ${describeShift(shift)}`;
+    words.textContent = formatTime(c.endsAt + shift);
+    earlier.disabled = shift <= -maxMove;
+    later.disabled = shift >= maxMove;
+  });
+  resetButton.disabled = !shifts.some((s) => s);
+}
+
+const resetButton = button("Put classes back", () => {
+  shifts = [];
+  planChanged();
+});
 
 function ruleField(id: string, label: string, choices: number[], value: number, set: (v: number) => void): HTMLElement {
   const box = select(choices.map((c) => [String(c), `${c} min`]), String(value));
@@ -380,18 +406,14 @@ function ruleField(id: string, label: string, choices: number[], value: number, 
   return el("div", { class: "field" }, el("label", { for: box.id }, label), box);
 }
 
-function copyButton(): HTMLButtonElement {
-  const node = button("Copy as a proposal", async () => {
-    if (!startScore || !myScore) return;
-    try {
-      await navigator.clipboard.writeText(proposalText(base, shifts, short(startScore), short(myScore)));
-      byId("copy-note").textContent = "Copied.";
-    } catch {
-      byId("copy-note").textContent = "Your browser blocked copying.";
-    }
-  });
-  node.disabled = !myScore || !shifts.some((s) => s);
-  return node;
+async function copyProposal(): Promise<void> {
+  if (!startScore || !myScore) return;
+  try {
+    await navigator.clipboard.writeText(proposalText(base, shifts, short(startScore), short(myScore)));
+    byId("copy-note").textContent = "Copied. Paste it into a message to your school.";
+  } catch {
+    byId("copy-note").textContent = "Your browser blocked copying.";
+  }
 }
 
 // ---------- Against the computer ----------
@@ -400,38 +422,56 @@ let computerScore: PlanScore | null = null;
 let searching = false;
 let planVersion = 0;
 
-function computerBox(): HTMLElement {
-  const box = el("div", { class: "computer", role: "status" });
-  if (searching) box.append(el("p", {}, "Trying lots of plans…"));
-  else if (!computerPlan || !computerScore) box.append(button("Can you beat the computer?", () => void challenge(), "primary"));
-  else {
-    const mine = myScore ? short(myScore) : Infinity;
-    const theirs = short(computerScore);
-    const same = computerPlan.every((s, i) => s === (shifts[i] ?? 0));
-    const result = same
+function showComputer(): void {
+  const mine = myScore ? short(myScore) : null;
+  const theirs = computerScore ? short(computerScore) : null;
+  const same = computerPlan?.every((s, i) => s === (shifts[i] ?? 0)) ?? false;
+  let result = "";
+  if (searching) result = "Trying lots of plans…";
+  else if (theirs !== null && mine !== null) {
+    result = same
       ? "This is the computer's plan."
       : Math.abs(mine - theirs) < 0.05
         ? "It's a tie."
         : mine < theirs
           ? "You beat the computer."
-          : "The computer is ahead. Keep going, or look at its plan.";
-    box.append(el("p", {}, el("strong", {}, `The computer's plan leaves ${shown(theirs)} short of time. `), result));
-    if (!same) {
-      box.append(
-        button("Use the computer's plan", () => {
-          shifts = [...computerPlan!];
-          planChanged();
-        }),
-      );
-    }
+          : "The computer is ahead. Move the classes again, or look at its plan.";
   }
-  return box;
+  const actions = el("div", { class: "actions" });
+  if (theirs === null) {
+    const go = button("Let the computer try", () => void challenge(), "solid");
+    go.disabled = searching;
+    actions.append(go);
+  } else if (!same) {
+    actions.append(
+      button("Use the computer's plan", () => {
+        shifts = [...computerPlan!];
+        planChanged();
+        byId("score").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+      }),
+    );
+  }
+  const copy = button("Copy as a proposal", () => void copyProposal());
+  copy.disabled = !myScore || !shifts.some((s) => s);
+  actions.append(copy);
+  const before = startScore && shifts.some((s) => s) ? ` It was ${shown(short(startScore))} before you moved anything.` : "";
+  byId("computer-box").replaceChildren(
+    el("p", { class: "intro" }, `Fewest students short of time wins, on an average of ${scoreDays().length} simulated days.${before}`),
+    el(
+      "dl",
+      { class: "versus" },
+      el("div", {}, el("dt", {}, "Your plan"), el("dd", {}, mine === null ? "…" : shown(mine))),
+      el("div", {}, el("dt", {}, "Computer's plan"), el("dd", {}, theirs === null ? "?" : shown(theirs))),
+    ),
+    el("p", { class: "result", role: "status" }, result),
+    actions,
+  );
 }
 
 async function challenge(): Promise<void> {
   const version = planVersion;
   searching = true;
-  showFix();
+  showComputer();
   const found = await ask({ ask: "plan", canteen: base, rules: rules(), seeds: practiceDays(), maxPlans: maxPlans() });
   if (version !== planVersion || !("shifts" in found)) return;
   const scored = await ask({ ask: "score", canteen: base, rules: rules(), shifts: found.shifts, seeds: scoreDays() });
@@ -439,7 +479,7 @@ async function challenge(): Promise<void> {
   searching = false;
   computerPlan = found.shifts;
   computerScore = scored.score;
-  showFix();
+  showComputer();
 }
 
 // ---------- Starting ----------
@@ -447,6 +487,8 @@ async function challenge(): Promise<void> {
 /** The rules or the canteen changed, so old scores no longer count. */
 function startOver(): void {
   planVersion++;
+  buildLanes();
+  showRules();
   searching = false;
   computerPlan = computerScore = startScore = myScore = null;
   planChanged();
@@ -457,7 +499,7 @@ function showSetting(): void {
   const usingOwn = base === ownCanteen;
   const text = usingOwn
     ? "This is the canteen you set up. "
-    : "In this made-up school, three classes end at the same time and everyone heads for the same four stalls. ";
+    : "In this made-up school, three classes go to lunch at once. ";
   const extra: (Node | string)[] = [];
   if (ownCanteen) {
     extra.push(
@@ -465,31 +507,34 @@ function showSetting(): void {
         base = usingOwn ? SAMPLE_SCHOOL : ownCanteen;
         shifts = [];
         time = 0;
+        selected = null;
         startOver();
-        meetSomeone();
       }),
     );
   }
-  byId("setting").replaceChildren(text, "Press play, find out who misses out, then fix it. ", ...extra);
+  byId("setting").replaceChildren(text, "Move their lunch times until everyone eats.", ...extra);
 }
-
-byId("controls").append(
-  button("Another day", () => {
-    seed++;
-    time = 0;
-    replay();
-    play();
-  }),
-);
 
 new ResizeObserver(() => {
   scene.resize();
   if (day) draw(false);
 }).observe(byId("scene"));
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw(false));
 void document.fonts.ready.then(() => draw(false));
 
+byId("dots").addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).dataset.id;
+  if (id) follow(Number(id));
+});
+byId("plan-actions").append(resetButton);
+byId("computer").append(el("div", { id: "computer-box" }), el("p", { id: "copy-note", role: "status" }), el("div", { id: "rules", class: "rules" }));
+
+function showRules(): void {
+  byId("rules").replaceChildren(
+    ruleField("break", "Length of break", [30, 40, 45, 50, 60, 75, 90], breakMinutes, (v) => (breakMinutes = v)),
+    ruleField("eat", "Time needed to eat", [10, 15, 20, 25, 30], eatMinutes, (v) => (eatMinutes = v)),
+  );
+}
+
 scene.resize();
-showSetting();
-planChanged();
-meetSomeone();
+time = Math.min(...base.classes.map((c) => c.endsAt)) + 12; // Open on the rush, not on an empty room.
+startOver();

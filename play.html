@@ -3,56 +3,71 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Watch a school lunch, find out why students run out of time, and move class times to fix it." />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Move class times so every student gets time to eat, then watch lunch play out." />
     <title>Cosmo: fix the lunch rush</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/play/main.ts"></script>
   </head>
   <body>
-    <header class="page top">
-      <nav class="site-nav" aria-label="Pages">
+    <header>
+      <nav aria-label="Pages">
         <span class="brand">Cosmo</span>
-        <a href="./index.html">Plan my lunch</a>
-        <a href="./play.html" aria-current="page">Fix the rush</a>
+        <a class="pill" href="./index.html">Which line?</a>
+        <a class="pill" href="./play.html" aria-current="page">Fix the rush</a>
       </nav>
-      <h1>Fix lunch so everyone has time to eat</h1>
-      <p id="setting"></p>
     </header>
 
-    <main class="page">
-      <section aria-label="The canteen">
-        <p id="score" class="score" role="status"></p>
-        <div class="stage">
-          <canvas id="scene" aria-label="Animated view of students walking, queueing and eating. Use Follow a student to read what happens to one person."></canvas>
+    <main>
+      <section class="band pink" aria-labelledby="score">
+        <div class="page">
+          <h1 id="score" aria-live="polite"></h1>
+          <p id="setting" class="intro"></p>
+          <div class="game">
+            <div>
+              <div id="dots" class="dots" role="img" aria-label="One dot for each student"></div>
+              <ul class="key">
+                <li><i class="dot enough"></i>Has time to eat</li>
+                <li><i class="dot rushed"></i>Has to rush</li>
+                <li><i class="dot none"></i>No time</li>
+              </ul>
+              <p class="ask">Tap a dot to see what happened, or meet:</p>
+              <div id="cast" class="chips"></div>
+            </div>
+            <div>
+              <h2>Move the classes</h2>
+              <p class="intro">Each white bar is a class's lunch break. Drag the bars apart so they don't all queue at once.</p>
+              <ul id="lanes" class="lanes"></ul>
+              <div class="actions" id="plan-actions"></div>
+            </div>
+          </div>
         </div>
-        <div id="controls" class="controls"></div>
-        <ul class="legend">
-          <li><span class="shape dot-fine"></span>Enough time to eat</li>
-          <li><span class="shape dot-rushed">▲</span>Will have to rush</li>
-          <li><span class="shape dot-none">■</span>No time to eat</li>
-          <li><span class="shape dot-chain"></span>The line that held them up</li>
-        </ul>
       </section>
 
-      <div class="play-columns">
-        <section aria-labelledby="student-title">
-          <h2 id="student-title">Follow a student</h2>
-          <div id="student"></div>
-        </section>
-        <section aria-labelledby="fix-title">
-          <h2 id="fix-title">Move the classes</h2>
-          <div id="fix"></div>
-        </section>
-      </div>
+      <section class="band yellow" aria-labelledby="computer-title">
+        <div class="page">
+          <h2 id="computer-title">Can you beat the computer?</h2>
+          <div id="computer"></div>
+        </div>
+      </section>
+
+      <section class="band lime" id="watch" aria-labelledby="watch-title">
+        <div class="page">
+          <h2 id="watch-title">Watch lunch happen</h2>
+          <div id="controls" class="controls"></div>
+          <canvas id="scene" aria-label="Animated view of students walking, queueing and eating. The stories above say what happens to one person."></canvas>
+          <div id="caption" role="status"></div>
+        </div>
+      </section>
     </main>
 
-    <footer class="page">
-      <p>
+    <footer class="band ink">
+      <p class="page">
         Every student here is simulated, and the named characters are fictional. This is not a prediction for any real school.
         <a href="https://github.com/ffelixq/cosmo#readme">How it works, and how AI was used to build it</a>
       </p>
     </footer>
+    <dialog id="story" aria-labelledby="story-title"><div class="sheet" id="story-sheet"></div></dialog>
     <noscript><p class="page">Cosmo runs its simulation in your browser, so it needs JavaScript turned on.</p></noscript>
   </body>
 </html>

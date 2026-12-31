@@ -24,15 +24,18 @@ export function byId(id: string): HTMLElement {
   return document.getElementById(id)!;
 }
 
-export function button(label: string, onClick: () => void, className = "quiet"): HTMLButtonElement {
+export function button(label: string, onClick: () => void, className = ""): HTMLButtonElement {
   const node = el("button", { type: "button", class: className }, label);
   node.addEventListener("click", onClick);
   return node;
 }
 
-/** The number plate a stall carries everywhere on the page. */
-export function plate(number: number): HTMLElement {
-  return el("span", { class: "plate" }, String(number));
+/** Make a dialog close from its Close button and from a tap outside it. */
+export function setUpDialog(dialog: HTMLDialogElement): void {
+  dialog.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    if (target === dialog || target.closest("[data-close]")) dialog.close();
+  });
 }
 
 /** A labelled input (or select) with a place for its error message. */

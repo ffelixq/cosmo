@@ -2,6 +2,7 @@
  * Draws the canteen at any moment. Everyone's place depends only on the time, so
  * playing, rewinding and dragging the clock all use the same code.
  */
+import { dishPicture, stallColour } from "../web/stallLook";
 import { NO_TIME_MINUTES, type Canteen, type Day, type Visit } from "../engine";
 
 export interface View {
@@ -11,10 +12,16 @@ export interface View {
   chain: Set<number>;
 }
 
+interface Fonts { display: string; body: string }
 interface Spot { x: number; y: number }
 type Status = "fine" | "rushed" | "none";
 
-const GAP = 11;
+const INK = "#17130c";
+const PAINT = { fine: "#ffffff", rushed: "#ffd400", none: INK };
+/** People who were in the line first, while rewinding. */
+const LIT = "#ff3b1f";
+const COUNTER = 104;
+const GAP = 11.5;
 const PER_ROW = 6;
 const TABLE = { across: 60, down: 42 };
 const SEATS = 6;
@@ -57,14 +64,21 @@ export class Scene {
   private tableSpots: Spot[] = [];
   private day!: Day;
   private canteen!: Canteen;
+  private names = "";
+  private dishes: HTMLImageElement[] = [];
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private redraw: () => void) {
     this.context = canvas.getContext("2d")!;
   }
 
   load(canteen: Canteen, day: Day): void {
     this.canteen = canteen;
     this.day = day;
+    if (this.dishes.length !== canteen.stalls.length || this.names !== canteen.stalls.map((s) => s.name).join()) {
+      this.names = canteen.stalls.map((s) => s.name).join();
+      this.dishes = canteen.stalls.map((s) => dishPicture(s.name));
+      for (const dish of this.dishes) dish.addEventListener("load", () => this.redraw());
+    }
     this.shown.clear();
     this.arrivals = day.visits.map(stageArrivals);
     this.queues = canteen.stalls.flatMap((s, stall) =>
@@ -120,14 +134,14 @@ export class Scene {
     const along = place % PER_ROW;
     const column = row % 2 === 0 ? along : PER_ROW - 1 - along;
     // A very long line would run into the tables, so its last rows overlap.
-    const y = Math.min(96 + row * GAP, this.height * 0.54);
+    const y = Math.min(COUNTER + 34 + row * GAP, this.height * 0.6);
     return { x: this.stageX(stall, stage) + (column - (PER_ROW - 1) / 2) * GAP, y };
   }
 
   /** The middle of every table, nearest the centre of the room first. */
   private tables(): Spot[] {
     const columns = Math.max(3, Math.floor((this.width - 16) / TABLE.across));
-    const top = this.height * 0.58;
+    const top = this.height * 0.63;
     const rows = Math.max(1, Math.floor((this.height - 48 - top) / TABLE.down));
     const middle = { x: this.width / 2, y: top + (rows * TABLE.down) / 2 };
     return Array.from({ length: columns * rows }, (_, i) => ({
@@ -158,7 +172,7 @@ export class Scene {
         else if (time < servedAt + (v.person.serviceMinutes[stall]![stage] ?? 0)) serving.push(v);
       }
       serving.forEach((v, i) =>
-        spots.set(v.person.id, { x: this.stageX(stall, stage) + (i - (serving.length - 1) / 2) * 16, y: 74 }),
+        spots.set(v.person.id, { x: this.stageX(stall, stage) + (i - (serving.length - 1) / 2) * 16, y: COUNTER + 13 }),
       );
       // People walking over head for the back of the line as it is now.
       for (const v of visits) {
@@ -174,7 +188,7 @@ export class Scene {
       const walk = v.person.walkBack || 2;
       if (time < up) spots.set(v.person.id, this.seat(v.person.id));
       else if (time < up + walk) {
-        const from = up > v.foodAt ? this.seat(v.person.id) : { x: this.stallX(v.stallIndex), y: 74 };
+        const from = up > v.foodAt ? this.seat(v.person.id) : { x: this.stallX(v.stallIndex), y: COUNTER + 13 };
         spots.set(v.person.id, between(from, this.door(v.person.classIndex), (time - up) / walk));
       }
     }
@@ -198,15 +212,13 @@ export class Scene {
   draw(view: View, glide: boolean): void {
     const c = this.context;
     const style = getComputedStyle(this.canvas);
-    const colour = (name: string) => style.getPropertyValue(name).trim();
-    const ink = colour("--ink");
+    const fonts = { display: style.getPropertyValue("--display-font"), body: style.getPropertyValue("--body-font") };
     c.clearRect(0, 0, this.width, this.height);
-    this.drawRoom(colour, view.time);
+    this.drawRoom(fonts, view.time);
 
     const targets = this.places(view.time);
     for (const id of this.shown.keys()) if (!targets.has(id)) this.shown.delete(id);
     const rewinding = view.chain.size > 0;
-    const paint = { fine: colour("--wait"), rushed: colour("--rush-mark"), none: colour("--bad") };
 
     const ordered = [...targets].sort(([a], [b]) => this.rank(a, view) - this.rank(b, view));
     for (const [id, target] of ordered) {
@@ -218,26 +230,16 @@ export class Scene {
       const chosen = id === view.selected;
       const lit = view.chain.has(id);
       c.globalAlpha = rewinding && !lit && !chosen ? 0.22 : visit.person.classIndex === null && !chosen && !lit ? 0.5 : 1;
-      c.fillStyle = lit ? colour("--sign") : paint[status];
-      const size = chosen || visit.person.character ? 6 : 4;
+      c.fillStyle = lit ? LIT : PAINT[status];
+      const size = chosen || visit.person.character ? 6.5 : 4.5;
       c.beginPath();
-      // Shape as well as colour, so the difference never depends on colour alone.
-      if (status === "none") c.rect(spot.x - size, spot.y - size, size * 2, size * 2);
-      else if (status === "rushed") {
-        c.moveTo(spot.x, spot.y - size - 1);
-        c.lineTo(spot.x + size + 1, spot.y + size);
-        c.lineTo(spot.x - size - 1, spot.y + size);
-        c.closePath();
-      } else c.arc(spot.x, spot.y, size, 0, 7);
+      c.arc(spot.x, spot.y, size, 0, 7);
       c.fill();
-      if (lit) {
-        c.strokeStyle = colour("--sign-ink");
-        c.lineWidth = 1;
-        c.stroke();
-      }
+      c.strokeStyle = INK;
+      c.lineWidth = status === "rushed" ? 2 : 1.25;
+      c.stroke();
       if (chosen) {
-        c.strokeStyle = ink;
-        c.lineWidth = 2.5;
+        c.lineWidth = 3;
         c.beginPath();
         c.arc(spot.x, spot.y, 11, 0, 7);
         c.stroke();
@@ -249,7 +251,7 @@ export class Scene {
       const { person } = this.day.visits[id]!;
       if (id !== view.selected && !person.character) continue;
       c.globalAlpha = rewinding && id !== view.selected && !view.chain.has(id) ? 0.35 : 1;
-      this.label(person.character?.name ?? "This student", this.shown.get(id)!, colour, taken);
+      this.label(person.character?.name ?? "This student", this.shown.get(id)!, fonts, taken);
     }
     c.globalAlpha = 1;
   }
@@ -261,54 +263,67 @@ export class Scene {
   }
 
   /** A name tag beside someone, moved down if another tag is already there. */
-  private label(text: string, { x, y }: Spot, colour: (name: string) => string, taken: { left: number; right: number; y: number }[]): void {
+  private label(text: string, { x, y }: Spot, fonts: Fonts, taken: { left: number; right: number; y: number }[]): void {
     const c = this.context;
-    c.font = `600 13px ${colour("--body-font")}`;
+    c.font = `700 13px ${fonts.body}`;
     const wide = c.measureText(text).width + 10;
     const left = Math.max(2, Math.min(this.width - wide - 2, x + 12));
     while (taken.some((t) => Math.abs(t.y - y) < 20 && t.left < left + wide && left < t.right)) y += 5;
     taken.push({ left, right: left + wide, y });
-    c.fillStyle = colour("--ink");
-    c.fillRect(left, y - 10, wide, 19);
-    c.fillStyle = colour("--tile");
+    c.fillStyle = INK;
+    c.beginPath();
+    c.roundRect(left, y - 10, wide, 20, 7);
+    c.fill();
+    c.fillStyle = "#ffffff";
     c.textAlign = "left";
     c.fillText(text, left + 5, y + 4);
   }
 
-  private drawRoom(colour: (name: string) => string, time: number): void {
+  private box(x: number, y: number, wide: number, high: number, radius: number, fill: string): void {
+    const c = this.context;
+    c.beginPath();
+    c.roundRect(x, y, wide, high, radius);
+    c.fillStyle = fill;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 2.5;
+    c.stroke();
+  }
+
+  private drawRoom(fonts: Fonts, time: number): void {
     const c = this.context;
     const room = this.width / this.canteen.stalls.length;
     c.textAlign = "center";
     this.canteen.stalls.forEach((stall, i) => {
-      const left = i * room + 4;
-      c.fillStyle = colour("--sign");
-      c.fillRect(left, 4, room - 8, 38);
-      c.fillStyle = colour("--sign-ink");
-      c.font = `700 ${room < 120 ? 13 : 18}px ${colour("--display-font")}`;
-      c.fillText(fit(c, stall.name, room - 18), left + (room - 8) / 2, room < 120 ? 28 : 30);
-      c.fillStyle = colour("--grout");
-      c.fillRect(left, 42, room - 8, 20);
-      // One mark behind the counter for each person working.
+      const left = i * room + 3;
+      const wide = room - 6;
+      this.box(left, 2, wide, COUNTER - 2, 14, stallColour(i));
+      const dish = this.dishes[i];
+      const high = Math.min(56, (wide - 12) * 0.675);
+      if (dish?.complete) c.drawImage(dish, left + wide / 2 - high / 1.35, 28, high / 0.675, high);
+      c.fillStyle = INK;
+      let size = 19;
+      do c.font = `400 ${size}px ${fonts.display}`;
+      while (c.measureText(stall.name).width > wide - 8 && --size >= 10);
+      c.fillText(fit(c, stall.name, wide - 8), left + wide / 2, 22);
+      // One mark on the counter for each person working.
       stall.stages.forEach((stage, s) => {
         for (let n = 0; n < stage.staff; n++) {
-          c.fillStyle = colour("--plate");
           c.beginPath();
-          c.arc(this.stageX(i, s) + (n - (stage.staff - 1) / 2) * 16, 52, 5, 0, 7);
+          c.arc(this.stageX(i, s) + (n - (stage.staff - 1) / 2) * 16, COUNTER - 9, 4.5, 0, 7);
           c.fill();
         }
       });
     });
-    c.fillStyle = colour("--grout");
-    for (const table of this.tableSpots) c.fillRect(table.x - 21, table.y - 5, 42, 10);
+    for (const table of this.tableSpots) this.box(table.x - 22, table.y - 5, 44, 10, 5, "#ffffff");
     const doors = this.canteen.classes.length + 1;
     const wide = this.width / doors;
     [...this.canteen.classes.map((g) => ({ name: g.name, endsAt: g.endsAt })), { name: "Others", endsAt: -1 }].forEach((d, i) => {
       const open = d.endsAt <= time;
-      c.fillStyle = open ? colour("--grout") : colour("--display");
-      c.fillRect(i * wide + 3, this.height - 24, wide - 6, 24);
-      c.fillStyle = open ? colour("--ink") : "#ffffff";
-      c.font = `600 ${wide < 90 ? 11 : 13}px ${colour("--body-font")}`;
-      c.fillText(fit(c, open || wide < 130 ? d.name : `${d.name} (in class)`, wide - 10), (i + 0.5) * wide, this.height - 8);
+      this.box(i * wide + 3, this.height - 28, wide - 6, 26, 9, open ? "#ffffff" : INK);
+      c.fillStyle = open ? INK : "#ffffff";
+      c.font = `700 ${wide < 90 ? 12 : 14}px ${fonts.body}`;
+      c.fillText(fit(c, open || wide < 130 ? d.name : `${d.name} (in class)`, wide - 10), (i + 0.5) * wide, this.height - 10);
     });
   }
 }

@@ -1,5 +1,6 @@
-import { button, byId, el, field, input, plate, select, toNumber } from "./dom";
+import { button, byId, el, field, input, select, toNumber } from "./dom";
 import { fromTimeInput, toTimeInput } from "./format";
+import { stallColour } from "./stallLook";
 import { LIMITS, newId, sampleState, type ClassForm, type FormState, type StallForm } from "./state";
 
 interface Actions {
@@ -91,10 +92,10 @@ export function renderEditor(state: FormState, actions: Actions): void {
     );
     const removeButton = remove(state.stalls, s, "stall");
     removeButton.disabled = state.stalls.length === 1;
-    return el(
+    const row = el(
       "fieldset",
       { class: "row stall-row" },
-      el("legend", {}, plate(i + 1), el("span", { class: "sr-only" }, ` Stall ${i + 1}`)),
+      el("legend", {}, `Stall ${i + 1}`),
       text(s, "Stall name"),
       number(s, s.id, "popularity", "Popularity", 0, 10),
       number(s, s.id, "staff", "Staff serving", 1, 20),
@@ -104,6 +105,8 @@ export function renderEditor(state: FormState, actions: Actions): void {
       cashiers,
       removeButton,
     );
+    row.style.background = stallColour(i);
+    return row;
   };
 
   const classRow = (c: ClassForm, i: number) =>
@@ -140,7 +143,7 @@ export function renderEditor(state: FormState, actions: Actions): void {
     el(
       "p",
       { class: "intro" },
-      "The sample canteen is made up. Replace it with what you can see at yours. Changes save in this browser only.",
+      "The sample canteen is made up. Replace it with what you can see at yours, and the board changes to match. Your changes save in this browser only.",
     ),
     section("stalls", "Stalls", () => state.stalls.map((s) => s.name).join(", "), el(
       "p",

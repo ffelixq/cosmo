@@ -10,8 +10,8 @@ Made for [Cosmo Hacks 2026](https://cosmohacks.devpost.com), theme: Tech for Stu
 
 There are two pages:
 
-- **Plan my lunch** suggests which line to join, and when.
-- **Fix the rush** shows a whole school day. Watch students queue, tap one to see their story, and rewind to find out why they ran out of time. Then move the class end times and try to beat the computer.
+- **Which line?** is a menu board of waits. Drag the time and the shortest line moves to the top, or tell it your break times and it suggests a stall and a time to join.
+- **Fix the rush** shows a whole school as dots, one per student. Drag the class times apart until everyone gets time to eat, and try to beat the computer. Tap a dot for that student's story, then rewind the day to see where their line began.
 
 The sample canteen on the site is made up. You can replace it with your own stalls, staff and class times. It is a planning tool, not a prediction for any real school.
 
@@ -77,7 +77,7 @@ npm run validate   # redo the accuracy checks (about 40 seconds)
 | `src/engine/` | The simulation. Start with `stallLine.ts`, then `simulate.ts`. For the game: `day.ts`, `rewind.ts`, `plan.ts` |
 | `src/validation/` | Accuracy checks against formulas and published studies |
 | `src/play/` | The "Fix the rush" page. `story.ts` writes the sentences, `scene.ts` draws the canteen |
-| `src/web/` | The "Plan my lunch" page. `state.ts` and `answer.ts` hold the logic, `main.ts` connects the page |
+| `src/web/` | The "Which line?" page. `state.ts` and `answer.ts` hold the logic, `board.ts` draws the stalls, `main.ts` connects the page |
 | `tests/` | Automated tests |
 
 ## How AI was used
