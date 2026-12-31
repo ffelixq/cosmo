@@ -259,6 +259,7 @@ byId("charts").append(
   el("p", { class: "intro" }, "Minutes in line, by the time you join. Select a point on any chart to compare stalls at that time."),
   chartGrid,
   tableBox,
+  el("p", {}, "Why do the lines spike? ", el("a", { href: "./play.html" }, "Watch the rush happen, and try to fix it")),
 );
 renderTrust(validation as ValidationResults);
 drawForms();
