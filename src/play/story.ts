@@ -9,9 +9,16 @@ export const OUTCOME_WORDS = {
   none: "No time to eat",
 } as const;
 
+export function headline(short: number): string {
+  if (short === 0) return "Everyone gets time to eat";
+  return short === 1 ? "1 student runs out of time to eat" : `${short} students run out of time to eat`;
+}
+
 export interface Story {
   title: string;
   about: string;
+  /** Minutes left to eat, in a few big letters. */
+  left: string;
   outcome: string;
   events: { time: number; text: string }[];
 }
@@ -29,10 +36,8 @@ export function tellStory(canteen: Canteen, visit: Visit): Story {
   return {
     title: person.character?.name ?? (from ? `A student from ${from}` : "Someone who dropped by"),
     about: person.character ? `${person.character.about} (Fictional.)` : "",
-    outcome:
-      visit.timeToEat === null
-        ? "No class to rush back to"
-        : `${OUTCOME_WORDS[visit.outcome]}: ${Math.floor(visit.timeToEat)} min left, needs ${person.eatMinutes}`,
+    left: visit.timeToEat === null ? "No rush" : `${Math.max(0, Math.floor(visit.timeToEat))} min`,
+    outcome: visit.timeToEat === null ? "No class to get back to" : `left to eat, needs ${person.eatMinutes}. ${OUTCOME_WORDS[visit.outcome]}.`,
     events,
   };
 }

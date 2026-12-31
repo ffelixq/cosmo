@@ -1,19 +1,18 @@
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/hanken-grotesk/wght.css";
-import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource/dela-gothic-one/latin-400.css";
+import "@fontsource-variable/onest/wght.css";
 import "./style.css";
 
 import type { Estimate } from "../engine";
 import validation from "../validation/results.json";
 import type { ValidationResults } from "../validation/types";
 import { getAnswer, pointAt } from "./answer";
-import { axisTicks, stallChart, waitTable, type ChartHandle } from "./chart";
-import { compareRows } from "./compare";
-import { button, byId, el, plate, showErrors } from "./dom";
+import { Board, busyness } from "./board";
+import { byId, el, setUpDialog, showErrors } from "./dom";
 import { openSection, openSectionsWithErrors, renderEditor } from "./editor";
-import { formatTime } from "./format";
+import { formatMinutes, formatPeople, formatTime, formatWait } from "./format";
 import { renderPlanner } from "./planner";
 import type { SimReply, SimRequest } from "./simWorker";
+import { stallColour } from "./stallLook";
 import { breakWindow, fromHash, parseState, runsFor, sampleState, timesToSimulate, toCanteen, toHash, validate, type FormState } from "./state";
 import { renderTrust } from "./trust";
 
@@ -24,9 +23,10 @@ let state: FormState = fromHash(location.hash) ?? parseState(readSaved()) ?? sam
 let estimate: Estimate | null = null;
 /** The setup that `estimate` belongs to. The live form may be ahead of it, or invalid. */
 let shown: FormState = state;
-/** The time picked for comparing stalls. null = follow the suggestion. */
+/** The time on the slider. null = when you would get there straight from class. */
 let pickedTime: number | null = null;
-let charts: ChartHandle[] = [];
+/** True while the board shows the suggested stall and time. */
+let following = false;
 
 // ---------- Saving ----------
 
@@ -60,7 +60,7 @@ function changed(): void {
   openSectionsWithErrors();
   if (errors.size > 0) {
     stopWorker();
-    setStatus("Fix the marked boxes to update these results.", true);
+    setStatus("Fix the marked boxes", true);
     return;
   }
   save();
@@ -97,104 +97,125 @@ function stopWorker(): void {
 
 // ---------- Showing results ----------
 
-const status = el("p", { id: "status", role: "status" });
-const slider = el("input", { type: "range", id: "join-time", min: "0", step: "1" });
-const sliderTime = el("output", { for: "join-time" });
-const followButton = button("Back to the suggested time", () => {
-  pickedTime = null;
-  showChosenTime();
-});
-const rows = el("div", {});
-const chartGrid = el("div", { class: "chart-grid" });
-const tableBox = el("details", {}, el("summary", {}, "Show every time as a table"));
+const slider = byId("join-time") as HTMLInputElement;
+const breakDialog = byId("break") as HTMLDialogElement;
+const stallDialog = byId("stall") as HTMLDialogElement;
+const showBest = byId("show-best") as HTMLButtonElement;
+const board = new Board(byId("board"), openStall);
+let builtFor = "";
 
 function setStatus(text: string, stale: boolean): void {
-  status.textContent = text;
+  byId("status").textContent = text;
   document.body.classList.toggle("stale", stale);
+  if (stale) showBest.disabled = true;
 }
 
 function showResults(result: Estimate, forState = structuredClone(state)): void {
   estimate = result;
   shown = forState;
+  showNote();
+  buildBoard();
+  setStatus("", false);
+  const hills = busyness(result);
+  const top = Math.max(4, ...hills);
+  const line = hills.map((h, i) => `L${(i / Math.max(1, hills.length - 1)) * 100} ${49 - (46 * h) / top}`).join("");
+  document.querySelector("#wave path")!.setAttribute("d", `M0 50${line}L100 50Z`);
+  slider.max = String(result.times.length - 1);
+  showAnswer();
+  showTime();
+}
+
+function showNote(): void {
   const isSample = JSON.stringify(toCanteen(shown)) === JSON.stringify(toCanteen(sampleState()));
   byId("setup-note").replaceChildren(
-    isSample ? "These results are for a made-up sample canteen. " : "These results are for the canteen you set up. ",
-    el("a", { href: "#setup" }, isSample ? "Change it to match yours" : "Edit your canteen"),
+    isSample ? "This canteen is made up. " : "This is the canteen you set up. ",
+    el("a", { href: "#setup" }, isSample ? "Use yours" : "Edit it"),
   );
-  setStatus(`From ${result.runs} simulated lunches.`, false);
-  showAnswer();
-  drawCharts();
-  slider.max = String(result.times.length - 1);
-  showChosenTime();
+}
+
+/** Only when the stalls themselves change, so rows don't flash after every edit. */
+function buildBoard(): void {
+  const stalls = JSON.stringify(shown.stalls.map((s) => [s.id, s.name]));
+  if (stalls === builtFor) return;
+  builtFor = stalls;
+  board.build(shown);
 }
 
 function showAnswer(): void {
   const answer = getAnswer(shown, estimate!);
-  const sign = el("div", { class: "sign" });
-  const counter = el("div", { class: "counter" });
-  if (answer.fits) {
-    const index = shown.stalls.findIndex((s) => s.id === answer.stallId);
-    const name = shown.stalls[index]!.name;
-    sign.append(plate(index + 1), el("p", { class: "sign-name" }, name));
-    const fact = (label: string, value: string, className = "") =>
-      el("div", { class: className }, el("dt", {}, label), el("dd", {}, value));
-    counter.append(
-      el(
-        "dl",
-        {},
-        fact("Join the line at", formatTime(answer.joinAt), "queue-number"),
-        fact("Expected wait", answer.wait),
-        fact("Food in hand by", formatTime(answer.foodBy)),
-      ),
-      el("p", { class: "sentence" }, answer.reason),
-      el("p", {}, answer.sooner),
-      el("p", { class: "fine" }, "8 in 10 simulated lunches fell in this wait range. Food was ready by the time shown in 9 in 10."),
-    );
-  } else {
-    sign.classList.add("closed");
-    sign.append(el("p", { class: "sign-name" }, "Not enough time"));
-    counter.append(
-      el("p", { class: "sentence" }, answer.reason),
+  const box = byId("answer");
+  showBest.disabled = !answer.fits;
+  box.classList.toggle("closed", !answer.fits);
+  if (!answer.fits) {
+    following = false;
+    box.replaceChildren(
+      el("p", { class: "answer-title" }, "Not enough time"),
+      el("p", {}, answer.reason),
       el("p", {}, answer.changes.length > 1 ? "Any one of these would help:" : "What would help:"),
       el("ul", {}, ...answer.changes.map((c) => el("li", {}, c))),
     );
+    return;
   }
-  byId("answer").replaceChildren(sign, counter, status);
+  const index = shown.stalls.findIndex((s) => s.id === answer.stallId);
+  box.replaceChildren(
+    el("p", { class: "answer-title" }, `${shown.stalls[index]!.name} at ${formatTime(answer.joinAt)}`),
+    el("p", {}, `Expect ${answer.wait} in line, with food in your hand by ${formatTime(answer.foodBy)}.`),
+    el("p", {}, answer.sooner),
+  );
 }
 
-function maxWait(): number {
-  return axisTicks(Math.max(4, ...estimate!.stalls.flatMap((s) => s.points.map((p) => p.wait.high)))).at(-1)!;
-}
-
-function drawCharts(): void {
-  if (!estimate) return;
-  // Draw at the real width, so text keeps its size on small screens.
-  const columns = chartGrid.clientWidth >= 640 ? 2 : 1;
-  const width = Math.floor((chartGrid.clientWidth - (columns - 1) * 32) / columns);
-  charts = shown.stalls.map((_, i) => stallChart(shown, estimate!, i, maxWait(), width, pick));
-  chartGrid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-  chartGrid.replaceChildren(...charts.map((c) => c.node));
-  tableBox.querySelector(".table-scroll")?.remove();
-  tableBox.append(waitTable(shown, estimate));
-}
-
-function pick(time: number): void {
-  pickedTime = time;
-  showChosenTime();
-}
-
-/** Update everything that depends on the time being compared. */
-function showChosenTime(): void {
+/** Update everything that depends on the time. */
+function showTime(): void {
   if (!estimate) return;
   const answer = getAnswer(shown, estimate);
-  const suggested = answer.fits ? answer.joinAt : breakWindow(shown).earliest;
-  const time = pointAt(estimate.stalls[0]!, pickedTime ?? suggested).time;
+  const pick = following && answer.fits ? answer : null;
+  const wanted = pick ? pick.joinAt : (pickedTime ?? breakWindow(shown).earliest);
+  const time = pointAt(estimate.stalls[0]!, wanted).time;
   slider.value = String(estimate.times.indexOf(time));
   slider.setAttribute("aria-valuetext", formatTime(time));
-  sliderTime.textContent = formatTime(time);
-  followButton.hidden = time === suggested;
-  rows.replaceChildren(compareRows(shown, estimate, time, maxWait()));
-  charts.forEach((c) => c.mark(time));
+  byId("time").textContent = formatTime(time);
+  byId("status").textContent = pick
+    ? `Back by ${formatTime(shown.backInClass)}, ${shown.eatMinutes} min to eat`
+    : "Hills are the busy times";
+  board.show(estimate, time, pick?.stallId ?? null);
+}
+
+/** One stall up close: the range behind the big number, and its whole lunch. */
+function openStall(id: string): void {
+  if (!estimate) return;
+  const index = shown.stalls.findIndex((s) => s.id === id);
+  const stall = estimate.stalls[index]!;
+  const time = estimate.times[Number(slider.value)]!;
+  const point = pointAt(stall, time);
+  const longest = Math.max(4, ...stall.points.map((p) => p.wait.median));
+  const peak = stall.points.reduce((a, b) => (b.wait.median > a.wait.median ? b : a));
+  const bars = stall.points.map((p) => {
+    const bar = el("i", p.time === time ? { class: "now" } : {});
+    bar.style.height = `${4 + (96 * p.wait.median) / longest}%`;
+    return bar;
+  });
+  const name = shown.stalls[index]!.name;
+  const fact = (label: string, value: string) => el("div", {}, el("dt", {}, label), el("dd", {}, value));
+  stallDialog.style.background = stallColour(index);
+  byId("stall-sheet").replaceChildren(
+    el("div", { class: "sheet-top" }, el("h2", { id: "stall-title" }, name), el("button", { type: "button", "data-close": "" }, "Close")),
+    el(
+      "dl",
+      { class: "facts" },
+      fact(`Join at ${formatTime(time)} and wait`, formatWait(point.wait)),
+      fact("Food by", formatTime(Math.ceil(time + point.total.high))),
+      fact("People ahead of you", formatPeople(point.peopleAhead).replace(" ahead", "")),
+    ),
+    el(
+      "div",
+      { class: "bars", role: "img", "aria-label": `The longest wait at ${name} is about ${formatMinutes(peak.wait.median)}, at ${formatTime(peak.time)}.` },
+      ...bars,
+    ),
+    el("p", { class: "ends" }, el("span", {}, formatTime(estimate.times[0]!)), el("span", {}, formatTime(estimate.times.at(-1)!))),
+    el("p", {}, `Taller bars are longer waits, and the black one is you. The worst time is ${formatTime(peak.time)}, about ${formatMinutes(peak.wait.median)}.`),
+    el("p", { class: "fine" }, `From ${estimate.runs} simulated lunches. The wait and people ranges cover 8 in 10 of them. Food was ready by the time shown in 9 in 10.`),
+  );
+  stallDialog.showModal();
 }
 
 // ---------- Setting up the page ----------
@@ -238,31 +259,33 @@ async function copyLink(): Promise<void> {
   }
 }
 
+setUpDialog(breakDialog);
+setUpDialog(stallDialog);
+byId("open-break").addEventListener("click", () => breakDialog.showModal());
 byId("setup-note").addEventListener("click", (e) => {
   if (e.target instanceof HTMLAnchorElement) openSection("stalls");
 });
-slider.addEventListener("input", () => pick(estimate!.times[Number(slider.value)]!));
-byId("planner").addEventListener("submit", (e) => e.preventDefault());
-byId("answer").append(status);
-byId("compare").append(
-  el("div", { class: "slider-row" }, el("label", { for: "join-time" }, "If you join at"), sliderTime, slider, followButton),
-  rows,
-);
-byId("charts").append(
-  el(
-    "ul",
-    { class: "legend" },
-    el("li", {}, el("span", { class: "key-line" }), "Typical wait"),
-    el("li", {}, el("span", { class: "key-band" }), "8 in 10 simulated lunches"),
-    el("li", {}, el("span", { class: "key-chosen" }), "The time you are comparing"),
-  ),
-  el("p", { class: "intro" }, "Minutes in line, by the time you join. Select a point on any chart to compare stalls at that time."),
-  chartGrid,
-  tableBox,
-  el("p", {}, "Why do the lines spike? ", el("a", { href: "./play.html" }, "Watch the rush happen, and try to fix it")),
-);
+slider.addEventListener("input", () => {
+  if (!estimate) return;
+  following = false;
+  pickedTime = estimate.times[Number(slider.value)]!;
+  showTime();
+});
+showBest.addEventListener("click", () => {
+  following = true;
+  showTime();
+  breakDialog.close();
+  scrollTo({ top: 0 });
+});
+byId("planner").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!showBest.disabled) showBest.click();
+});
+
 renderTrust(validation as ValidationResults);
 drawForms();
+showNote();
+buildBoard();
 
 // A shared link is read once, then removed so later edits don't disagree with the address.
 if (location.hash.startsWith("#setup=")) history.replaceState(null, "", location.pathname + location.search);
@@ -270,11 +293,3 @@ save();
 showErrors(validate(state));
 setStatus("Working it out…", true);
 simulate();
-
-let lastWidth = 0;
-new ResizeObserver(() => {
-  if (chartGrid.clientWidth === lastWidth) return;
-  lastWidth = chartGrid.clientWidth;
-  drawCharts();
-  showChosenTime();
-}).observe(chartGrid);

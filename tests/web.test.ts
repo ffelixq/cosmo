@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { estimateWaits, mean } from "../src/engine";
 import { FOOD_SECONDS, SAMPLE_CANTEEN } from "../src/engine/sampleCanteen";
 import { getAnswer } from "../src/web/answer";
-import { axisTicks } from "../src/web/chart";
+import { busyness, sortRows } from "../src/web/board";
+import { dishFor } from "../src/web/stallLook";
 import { formatPeople, formatTime, formatWait, fromTimeInput, toTimeInput } from "../src/web/format";
 import {
   fromHash,
@@ -45,9 +46,6 @@ describe("formatting", () => {
     expect(formatPeople({ low: 3, high: 8.2 })).toBe("3 to 9 ahead");
   });
 
-  it("picks axis ticks that reach the longest wait", () => {
-    for (const max of [0.5, 4, 17, 130, 9000]) expect(axisTicks(max).at(-1)).toBeGreaterThanOrEqual(max);
-  });
 });
 
 describe("form to engine", () => {
@@ -166,5 +164,25 @@ describe("the answer", () => {
   it("explains when walking uses up the break", () => {
     const s = { ...sampleState(), classEnds: 750, backInClass: 760 };
     expect(getAnswer(s, estimateFor(s))).toMatchObject({ fits: false, reason: expect.stringContaining("Walking") });
+  });
+});
+
+describe("the board", () => {
+  it("puts the shortest wait first and leaves ties where they were", () => {
+    const rows = [{ id: "a", wait: 9.4 }, { id: "b", wait: 2 }, { id: "c", wait: 8.6 }];
+    expect(sortRows(rows, ["a", "b", "c"])).toEqual(["b", "a", "c"]);
+    expect(sortRows(rows, ["c", "b", "a"])).toEqual(["b", "c", "a"]);
+  });
+
+  it("draws one hill value per time", () => {
+    const estimate = estimateWaits(SAMPLE_CANTEEN, { from: 720, to: 760, step: 10, runs: 5, seed: 1 });
+    const hills = busyness(estimate);
+    expect(hills).toHaveLength(estimate.times.length);
+    expect(Math.max(...hills)).toBeGreaterThan(hills[0]!);
+  });
+
+  it("chooses a drawing from the stall's name", () => {
+    const names = ["Chicken rice", "Noodles", "Mixed rice", "Western", "Teh and kopi", "Stall 5"];
+    expect(names.map(dishFor)).toEqual(["chickenRice", "noodles", "tray", "burger", "drink", "plate"]);
   });
 });
